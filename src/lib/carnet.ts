@@ -177,3 +177,9 @@ export function oubliesDans(r: Pick<Recette, 'nom' | 'ingredients' | 'etapes'>):
     .map((a) => a.nom);
 }
 
+// Étape déjà numérotée par l'autrice (« 1/ découpez », « 2. Ajoutez », « Étape 3 : ») : on retire son numéro, l'appli met le sien.
+// « 1/2 oignon » n'est pas un numéro (un chiffre suit).
+export function sansNumero(etape: string): string {
+  return etape.replace(/^\s*(?:[ée]tape\s*)?\d+\s*[/.)\-:–]\s*(?!\d)/i, '');
+}
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, oubliesDans, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, oubliesDans, sansNumero, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -128,5 +128,19 @@ describe('dictionnaire dans le carnet', () => {
     expect(oubliesDans({ nom: 'Gnocchis maison', ingredients: ing('farine'), etapes: 'Former les gnocchis, puis les cuire.' })).toEqual([]);
     const x = { nom: 'Pâtes au poulet', ingredients: ing('pâtes', 'crème liquide', 'blancs de poulet'), etapes: "Faire revenir l'ail dans le beurre et l'huile d'olive. Ajouter le poulet, puis la crème. Saler, poivrer, servir avec une noix de beurre." };
     expect(oubliesDans(x)).toEqual(['beurre', 'ail']);
+  });
+});
+
+describe('sansNumero', () => {
+  it('retire le numéro écrit par l’autrice', () => {
+    expect(sansNumero('1/ découpez les légumes')).toBe('découpez les légumes');
+    expect(sansNumero('2. Ajoutez la crème')).toBe('Ajoutez la crème');
+    expect(sansNumero('Étape 3 : cuire')).toBe('cuire');
+    expect(sansNumero('4) servir')).toBe('servir');
+  });
+  it('garde ce qui n’est pas un numéro', () => {
+    expect(sansNumero('1/2 oignon émincé')).toBe('1/2 oignon émincé');
+    expect(sansNumero('200 g de farine')).toBe('200 g de farine');
+    expect(sansNumero('2 œufs battus')).toBe('2 œufs battus');
   });
 });

@@ -309,3 +309,6 @@ button:disabled { opacity: 0.6; }
 .oublies { background: #f3f5f0; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .oublies div { display: flex; flex-wrap: wrap; gap: 6px; }
 .oublies button { height: 36px; padding: 0 14px; border-radius: 18px; border: 1.5px dashed var(--accent); color: var(--accent); background: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+/* Fiche : la croix reste en haut quand on descend dans la recette. */
+.croix-fixe { position: sticky; top: 0; height: 0; z-index: 3; }
+.croix-fixe .fermer { box-shadow: 0 1px 4px rgba(31, 42, 36, 0.18); }
