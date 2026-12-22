@@ -49,6 +49,46 @@ export function couleursSemaine(recettes: Pick<Recette, 'id' | 'couleur'>[]): Ma
   return res;
 }
 
+// Catégories proposées en lisant le nom et les ingrédients (rien n'est ajouté sans qu'on touche).
+// [catégorie, mots dans les ingrédients, mots dans le nom] — comparés sans accents ni pluriel (norm).
+const INDICES: [string, string, string][] = [
+  ['Poulet', 'poulet|dinde|volaille', 'poulet'],
+  ['Viande rouge', 'boeuf|steak|viande hachee|veau|agneau', 'boeuf|steak|burger|bolognaise'],
+  ['Poisson', 'saumon|thon|cabillaud|colin|crevette|poisson|sardine|truite|moule|calamar', 'saumon|thon|poisson|crevette|sardine'],
+  ['Pâtes & riz', 'spaghetti|tagliatelle|penne|riz|orzo|nouille|gnocchi|ravioli|raviole|tortellini|coquillette|lasagne', 'riz|orzo|gnocchi|risotto|lasagne|ravioli|nouille'],
+  ['Légumes', 'courgette|aubergine|brocoli|poireau|potimarron|butternut|chou|epinard|carotte|patate douce|poivron|champignon', 'legume|courgette|poireau|potimarron|brocoli|gratin'],
+  ['Asiatique', 'sauce soja|nuoc mam|lait de coco|pate de curry|sesame|gingembre|nouille|mirin|sriracha', 'ramen|gyoza|nem|pad|curry|wok|thai|asiatique|bo bun|sushi|teriyaki'],
+  ['Soupe', '', 'soupe|veloute|bouillon|potage'],
+  ['Salade', '', 'salade'],
+  ['Dessert', '', 'crumble|cookie|gateau|brownie|tiramisu|dessert|creme catalane|mousse|cake|tarte au pomme|fondant'],
+  ['Petit-déj', '', 'overnight|pancake|porridge|granola|petit dej|muffin|crepe'],
+];
+const VIANDE_POISSON = /\b(poulet|dinde|volaille|boeuf|steak|viande|veau|agneau|porc|jambon|lardon|bacon|saucisse|chorizo|saumon|thon|cabillaud|colin|crevette|poisson|sardine|truite|moule|calamar)\b/;
+export function categoriesProposees(r: Pick<Recette, 'nom' | 'ingredients'>): string[] {
+  const nom = ` ${norm(r.nom)} `;
+  const ing = ` ${r.ingredients.map((i) => norm(i.name)).join(' | ')} `;
+  const contient = (texte: string, mots: string) => !!mots && mots.split('|').some((m) => texte.includes(` ${norm(m)} `) || texte.includes(` ${norm(m)}`));
+  // « pâtes » seulement au pluriel : « pâte feuilletée » n'est pas un plat de pâtes.
+  const pates = /\bp[âa]tes\b/i.test([r.nom, ...r.ingredients.map((i) => i.name)].join(' '));
+  const res = INDICES.filter(([c, i, n]) => contient(ing, i) || contient(nom, n) || (c === 'Pâtes & riz' && pates)).map(([c]) => c);
+  if (r.ingredients.length && !VIANDE_POISSON.test(ing) && !VIANDE_POISSON.test(nom) && !res.includes('Dessert') && !res.includes('Petit-déj')) res.push('Végé');
+  return res;
+}
+
+// Recettes au nom proche (« Gnocchi brocolis » ↔ « Gnocchi brocolis lardons burrata ») : au moins 2 mots en commun,
+// ou tous les mots du nom le plus court. Les petits mots (de, au, avec…) ne comptent pas.
+const VIDES = new Set(['avec', 'sans', 'pour', 'maison', 'recette', 'facile', 'rapide', 'express', 'leger', 'version']);
+const motsDe = (s: string) => new Set(norm(s).split(' ').filter((w) => w.length > 2 && !VIDES.has(w)));
+export function ressemblantes<R extends Pick<Recette, 'nom'>>(recettes: R[], nom: string): R[] {
+  const a = motsDe(nom);
+  if (!a.size) return [];
+  return recettes.filter((r) => {
+    const b = motsDe(r.nom);
+    const communs = [...a].filter((w) => b.has(w)).length;
+    return communs >= 2 || (communs > 0 && communs === Math.min(a.size, b.size));
+  });
+}
+
 // Recherche dans nom, mots-clés et ingrédients ; ignore accents, majuscules, pluriel simple. Tous les mots doivent être trouvés.
 export function chercher(recettes: Recette[], q: string, categorie = ''): Recette[] {
   const mots = norm(q).split(' ').filter(Boolean);

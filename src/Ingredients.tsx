@@ -21,7 +21,7 @@ export function ChampIngredients({ texte, setTexte, pour, setPour }: { texte: st
         <span>Ingrédients</span>
         <Personnes n={pour} setN={setPour} />
       </div>
-      <textarea rows={5} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={'250 g ricotta, 1 paquet ravioles, sel'} aria-label={`Ingrédients pour ${pour} personnes`} />
+      <textarea rows={5} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={'250 g ricotta, 1 paquet ravioles, sel'} aria-label={`Ingrédients pour ${pour} personne${pour > 1 ? 's' : ''}`} />
       {ing.length > 0 && (
         <div className="apercu">
           <span className="petit">L'appli a compris :</span>

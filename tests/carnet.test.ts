@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCompleter, chercher, couleurDe, couleursSemaine, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -82,5 +82,25 @@ describe('couleursSemaine', () => {
     const m = couleursSemaine([...rs, rs[0]]);
     expect(new Set(m.values()).size).toBe(11);
     expect([...m.values()]).not.toContain('#F6E7C8');
+  });
+});
+
+describe('categoriesProposees', () => {
+  const ing = (...n: string[]) => n.map((name) => ({ name, qty: 0, unit: '' }));
+  it('lit les ingrédients et le nom', () => {
+    expect(categoriesProposees({ nom: 'Poulet moutarde', ingredients: ing('blancs de poulet', 'moutarde', 'riz basmati') })).toEqual(['Poulet', 'Pâtes & riz']);
+    expect(categoriesProposees({ nom: 'Gnocchi brocolis express', ingredients: ing('brocoli', 'farine', "jaune d'œuf") })).toEqual(['Pâtes & riz', 'Légumes', 'Végé']);
+    expect(categoriesProposees({ nom: 'Crumble pomme/poire', ingredients: ing('pommes', 'beurre', 'farine', 'sucre') })).toEqual(['Dessert']);
+    expect(categoriesProposees({ nom: 'Pâte fourrée saumon', ingredients: ing('pâte feuilletée', 'saumon') })).toEqual(['Poisson']);
+    expect(categoriesProposees({ nom: 'Ramen', ingredients: [] })).toEqual(['Asiatique']);
+  });
+});
+
+describe('ressemblantes', () => {
+  const rs = [{ nom: 'Gnocchi brocolis lardons burrata' }, { nom: 'Poulet à la moutarde' }, { nom: 'Soupe de gnocchis' }];
+  it('trouve les noms proches, pas les autres', () => {
+    expect(ressemblantes(rs, 'gnocchi brocoli').map((r) => r.nom)).toEqual(['Gnocchi brocolis lardons burrata']);
+    expect(ressemblantes(rs, 'Poulet moutarde miel').map((r) => r.nom)).toEqual(['Poulet à la moutarde']);
+    expect(ressemblantes(rs, 'Gratin de patates')).toEqual([]);
   });
 });

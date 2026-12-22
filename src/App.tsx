@@ -436,7 +436,7 @@ export default function App() {
               fermer={() => setOuverte(null)} />
           )}
           {raccourci && <Raccourci fermer={() => setRaccourci(false)} />}
-          {ajout && <Ajout lienPartage={ajout.lien} ajouter={ajouter} fermer={() => setAjout(null)} />}
+          {ajout && <Ajout lienPartage={ajout.lien} recettes={recettes} ouvrir={(id) => { setAjout(null); setOuverte({ id }); }} ajouter={ajouter} fermer={() => setAjout(null)} />}
         </>
       ) : null}
 

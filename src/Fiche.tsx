@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LogoType, Pastille } from './Carnet';
 import { ChampIngredients, Personnes } from './Ingredients';
-import { aCompleter, couleurDe, deplacerVers, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
+import { aCompleter, categoriesProposees, couleurDe, deplacerVers, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
 import { parseIngredients } from './lib/ingredients';
 import { norm } from './lib/texte';
@@ -47,6 +47,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
     if (nom && !r.categories.includes(nom)) modifier({ categories: [...r.categories, nom] });
     setNouvCat(null);
   };
+  const proposees = categoriesProposees(r).filter((c) => !r.categories.includes(c));
   const basculerCat = (c: string) => modifier({ categories: r.categories.includes(c) ? r.categories.filter((x) => x !== c) : [...r.categories, c] });
   const fermerCat = () => {
     setPanneauCat(false);
@@ -144,6 +145,8 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             <div className="categories enveloppe">
               {r.categories.map((c) => <button key={c} aria-pressed="true" onClick={() => setPanneauCat(true)}>{c}</button>)}
               <button className="nouvelle" onClick={() => setPanneauCat(true)}>+ Catégorie</button>
+              {proposees.length > 0 && <span className="petit propose-titre">Popote propose :</span>}
+              {proposees.map((c) => <button key={c} className="proposee" onClick={() => basculerCat(c)}>+ {c}</button>)}
             </div>
           )}
 

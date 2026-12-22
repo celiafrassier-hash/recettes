@@ -61,9 +61,27 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
       unit = 'pièce';
     }
   }
-  const name = line.replace(/^(?:(?:de|des)\s+|d['’]\s*)/i, '').trim();
+  const name = orthographe(line.replace(/^(?:(?:de|des)\s+|d['’]\s*)/i, '').trim());
   if (!name) return null;
   return { name, qty: qty / (pour || 1), unit };
+}
+
+// Fautes courantes des légendes (accents oubliés) : corrigées mot par mot, la majuscule gardée.
+// shortcut: liste fixe d'aliments ; en ajouter quand une faute revient dans les courses.
+const ORTHO: Record<string, string> = {
+  echalote: 'échalote', creme: 'crème', fraiche: 'fraîche', oeuf: 'œuf', boeuf: 'bœuf', epinard: 'épinard', celeri: 'céleri',
+  gruyere: 'gruyère', chevre: 'chèvre', mache: 'mâche', cacahuete: 'cacahuète', pate: 'pâte', feuilletee: 'feuilletée',
+  brisee: 'brisée', hachee: 'hachée', hache: 'haché', rape: 'râpé', rapee: 'râpée', concassee: 'concassée', concentre: 'concentré',
+  erable: 'érable', maizena: 'maïzena', puree: 'purée', sesame: 'sésame', clementine: 'clémentine', legume: 'légume',
+  cotelette: 'côtelette', emince: 'émincé', eminces: 'émincés', epice: 'épice',
+  pates: 'pâtes', oeufs: 'œufs', epinards: 'épinards', legumes: 'légumes', epices: 'épices', echalotes: 'échalotes',
+};
+export function orthographe(nom: string): string {
+  return nom.replace(/\p{L}+/gu, (w) => {
+    const bon = ORTHO[w.toLowerCase()];
+    if (!bon) return w;
+    return w[0] === w[0].toUpperCase() ? bon[0].toUpperCase() + bon.slice(1) : bon;
+  });
 }
 
 // Sépare sur retour à la ligne ou virgule, SAUF virgule décimale (« 1,5 kg ») et virgule entre parenthèses

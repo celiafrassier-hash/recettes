@@ -1,24 +1,29 @@
 import { useState } from 'react';
 import { ChampIngredients } from './Ingredients';
-import type { Recette } from './lib/carnet';
+import { categoriesProposees, ressemblantes, type Recette } from './lib/carnet';
 import { parseIngredients } from './lib/ingredients';
 import { cleLien } from './lib/liens';
 
-export type Nouvelle = Pick<Recette, 'type' | 'nom' | 'mots_cles' | 'lien' | 'cle_lien' | 'portions' | 'ingredients' | 'etapes'>;
+export type Nouvelle = Pick<Recette, 'type' | 'nom' | 'mots_cles' | 'lien' | 'cle_lien' | 'portions' | 'ingredients' | 'etapes' | 'categories'>;
 // Renvoie un message d'erreur, ou rien si c'est enregistré.
 export type Ajouter = (r: Nouvelle) => Promise<string | void>;
 
-type Props = { lienPartage?: string | null; ajouter: Ajouter; fermer: () => void };
+type Props = { lienPartage?: string | null; recettes: Recette[]; ouvrir: (id: string) => void; ajouter: Ajouter; fermer: () => void };
 
-export default function Ajout({ lienPartage, ajouter, fermer }: Props) {
+export default function Ajout({ lienPartage, recettes, ouvrir, ajouter, fermer }: Props) {
   const [mode, setMode] = useState<'choix' | 'web' | 'main' | 'insta'>(lienPartage !== undefined ? 'insta' : 'choix');
   const [lien, setLien] = useState(lienPartage ?? '');
   const [nom, setNom] = useState('');
   const [ing, setIng] = useState('');
   const [pour, setPour] = useState(1);
   const [etapes, setEtapes] = useState('');
+  const [cats, setCats] = useState<string[]>([]);
+  // Recettes au nom proche : on prévient une fois, « Ajouter quand même » enregistre.
+  const [proches, setProches] = useState<Recette[]>([]);
   const [erreur, setErreur] = useState('');
   const [attente, setAttente] = useState(false);
+
+  const proposees = mode === 'main' ? [...new Set([...cats, ...categoriesProposees({ nom, ingredients: parseIngredients(ing) })])] : [];
 
   async function enregistrer(e: React.FormEvent) {
     e.preventDefault();
@@ -26,14 +31,16 @@ export default function Ajout({ lienPartage, ajouter, fermer }: Props) {
     let r: Nouvelle;
     if (mode === 'main') {
       if (!n) return setErreur('Donne un nom au plat.');
-      r = { type: 'main', nom: n, mots_cles: '', lien: null, cle_lien: null, portions: pour, ingredients: parseIngredients(ing, pour), etapes: etapes.trim() };
+      r = { type: 'main', nom: n, mots_cles: '', lien: null, cle_lien: null, portions: pour, ingredients: parseIngredients(ing, pour), etapes: etapes.trim(), categories: cats };
     } else {
       const l = lien.trim() && (/^https?:\/\//i.test(lien.trim()) ? lien.trim() : 'https://' + lien.trim());
       const cle = l ? cleLien(l) : null;
       if (!l || !cle || !/\.[a-z]{2,}/i.test(new URL(l).hostname)) return setErreur(mode === 'insta' ? 'Aucun lien trouvé dans le partage.' : 'Ce lien ne marche pas. Colle l’adresse de la page de la recette.');
       if (!n) return setErreur(mode === 'insta' ? 'Écris 2-3 mots pour la retrouver.' : 'Donne un nom au plat.');
-      r = { type: mode === 'insta' ? 'insta' : 'web', nom: n, mots_cles: mode === 'insta' ? n : '', lien: l, cle_lien: cle, portions: 4, ingredients: [], etapes: '' };
+      r = { type: mode === 'insta' ? 'insta' : 'web', nom: n, mots_cles: mode === 'insta' ? n : '', lien: l, cle_lien: cle, portions: 4, ingredients: [], etapes: '', categories: [] };
     }
+    const p = ressemblantes(recettes, n);
+    if (p.length && !proches.length) return setProches(p.slice(0, 3));
     setAttente(true);
     const msg = await ajouter(r);
     setAttente(false);
@@ -43,7 +50,7 @@ export default function Ajout({ lienPartage, ajouter, fermer }: Props) {
   const champ = (label: string, valeur: string, set: (v: string) => void, place: string, type = 'text') => (
     <label className="champ">
       <span>{label}</span>
-      <input type={type} inputMode={type === 'url' ? 'url' : undefined} autoCapitalize={type === 'url' ? 'none' : undefined} value={valeur} onChange={(e) => { set(e.target.value); setErreur(''); }} placeholder={place} autoFocus={mode === 'web' ? type === 'url' : true} />
+      <input type={type} inputMode={type === 'url' ? 'url' : undefined} autoCapitalize={type === 'url' ? 'none' : undefined} value={valeur} onChange={(e) => { set(e.target.value); setErreur(''); setProches([]); }} placeholder={place} autoFocus={mode === 'web' ? type === 'url' : true} />
     </label>
   );
 
@@ -74,6 +81,16 @@ export default function Ajout({ lienPartage, ajouter, fermer }: Props) {
             {mode === 'main' && (
               <>
                 <ChampIngredients texte={ing} setTexte={setIng} pour={pour} setPour={setPour} />
+                {proposees.length > 0 && (
+                  <div className="categories enveloppe">
+                    <span className="petit propose-titre">Popote propose :</span>
+                    {proposees.map((c) => (
+                      <button key={c} type="button" className={cats.includes(c) ? undefined : 'proposee'} aria-pressed={cats.includes(c)} onClick={() => setCats(cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c])}>
+                        {cats.includes(c) ? `✓ ${c}` : `+ ${c}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <label className="champ">
                   <span>Étapes <em className="petit">(facultatif)</em></span>
                   <textarea rows={4} value={etapes} onChange={(e) => setEtapes(e.target.value)} placeholder={'Une ligne par étape'} />
@@ -81,9 +98,16 @@ export default function Ajout({ lienPartage, ajouter, fermer }: Props) {
               </>
             )}
             {erreur && <div className="alerte" role="alert">{erreur}</div>}
+            {proches.length > 0 && (
+              <div className="proches" role="alert">
+                <strong>Tu as déjà des recettes proches</strong>
+                {proches.map((x) => <button key={x.id} type="button" className="lien-bouton" onClick={() => ouvrir(x.id)}>{x.nom}</button>)}
+                <span className="petit">Varie, ou ajoute-la quand même si c'est une autre recette.</span>
+              </div>
+            )}
             <div className="boutons">
               <button type="button" className="secondaire" onClick={fermer}>Annuler</button>
-              <button className="principal" disabled={attente}>{attente ? 'Enregistrement…' : 'Enregistrer'}</button>
+              <button className="principal" disabled={attente}>{attente ? 'Enregistrement…' : proches.length ? 'Ajouter quand même' : 'Enregistrer'}</button>
             </div>
           </form>
         )}

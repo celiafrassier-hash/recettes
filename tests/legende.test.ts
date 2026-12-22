@@ -71,7 +71,7 @@ describe('decouper', () => {
 
   it('« Recette … » avant « Ingrédients » est un titre, pas des étapes', () => {
     const r = decouper('Recette rapide du soir\nIngrédients :\n- 2 oeufs\nPréparation :\nBattre les oeufs');
-    expect(r.ingredients).toEqual([{ name: 'oeufs', qty: 0.5, unit: 'pièce' }]);
+    expect(r.ingredients).toEqual([{ name: 'œufs', qty: 0.5, unit: 'pièce' }]);
     expect(r.etapes).toBe('Battre les oeufs');
   });
 });
@@ -97,7 +97,7 @@ Ajouter le reste et laisser mijoter 10 min.
 
   it('avec « Préparation : » seulement, les ingrédients du dessus ne sont plus perdus', () => {
     const r = decouper('Gâteau yaourt\n- 1 pot de yaourt\n- 3 oeufs\nPréparation :\n1. Mélanger le tout.\n2. Cuire 30 min.');
-    expect(r.ingredients.map((i) => i.name)).toEqual(['yaourt', 'oeufs']);
+    expect(r.ingredients.map((i) => i.name)).toEqual(['yaourt', 'œufs']);
     expect(r.etapes).toBe('1. Mélanger le tout.\n2. Cuire 30 min.');
   });
 
@@ -177,5 +177,14 @@ describe('ingrédients : jus et consignes', () => {
     expect(parseLine('2 oz maple syrup')).toEqual({ name: 'maple syrup', qty: 6, unit: 'cl' });
     expect(parseLine('le jus de 1 citron vert')).toEqual({ name: 'citron vert', qty: 1, unit: 'pièce' });
     expect(parseLine("1 cube bouillon de poulet dilué dans 400ml d'eau")).toEqual({ name: 'cube bouillon de poulet', qty: 1, unit: 'pièce' });
+  });
+});
+
+describe('orthographe des aliments', () => {
+  it('remet les accents, garde la majuscule', () => {
+    expect(parseLine('1 echalote')?.name).toBe('échalote');
+    expect(parseLine("2 jaunes d'oeuf")?.name).toBe("jaunes d'œuf");
+    expect(parseLine('20 cl de Creme fraiche')?.name).toBe('Crème fraîche');
+    expect(parseLine('200 g de pates')?.name).toBe('pâtes');
   });
 });

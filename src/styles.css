@@ -283,4 +283,11 @@ button:disabled { opacity: 0.6; }
 /* Courses : rappel des repas écrits à la main. */
 .rappel-libres { background: #F6E7C8; color: #5a3d0a; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .rappel-libres .petit { color: #7a5a1a; margin-top: 4px; }
+/* Catégories proposées par Popote : pointillés, à toucher pour ajouter. */
+.categories button.proposee { background: transparent; border: 1.5px dashed #9aa596; color: var(--doux); font-weight: 500; }
+.propose-titre { flex-basis: 100%; margin-top: 4px; }
+/* Ajout : recettes au nom proche. */
+.proches { background: #FDEBDD; color: #7a3a0c; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.proches .lien-bouton { color: #7a3a0c; text-align: left; padding: 2px 0; }
+.proches .petit { color: #8a4a1c; }
 
