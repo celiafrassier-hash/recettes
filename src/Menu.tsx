@@ -153,9 +153,14 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
         <span />
         <span className="petit centre">Midi</span>
         <span className="petit centre">Soir</span>
-        {JOURS.map((j, jour) => (
-          <div key={j} className="jour">
-            <span className="nom-jour">{j}</span>
+        {JOURS.map((j, jour) => {
+          const date = new Date(semaine);
+          date.setDate(date.getDate() + jour);
+          const auj = date.toDateString() === new Date().toDateString();
+          const passe = !auj && date < new Date();
+          return (
+          <div key={j} className={['jour', auj && 'auj', passe && 'passe'].filter(Boolean).join(' ')}>
+            <span className="nom-jour">{j}<span className="date-jour">{date.getDate()}</span></span>
             {(['midi', 'soir'] as Moment[]).map((moment) => {
               const p = { jour, moment };
               const repas = repasDe(p);
@@ -178,11 +183,13 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
                   }}>
                   {texte}
                   {c?.note && <span className="note-case">{c.note}</span>}
+                  {!c && !passee && <span className="plus-case" aria-hidden="true">+</span>}
                 </button>
               );
             })}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {ouvert && plats.length > 0 && (

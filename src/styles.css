@@ -99,7 +99,13 @@ h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weigh
 .note-case { display: block; margin-top: 3px; font-weight: 500; font-size: 11px; opacity: 0.8; }
 .grille-menu { display: grid; grid-template-columns: 44px repeat(2, minmax(0, 1fr)); gap: 6px; }
 .jour { display: contents; }
-.nom-jour { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 15px; display: flex; align-items: center; }
+.nom-jour { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 15px; display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
+.date-jour { font-family: inherit; font-weight: 500; font-size: 13px; color: var(--doux); }
+.auj .nom-jour, .auj .date-jour { color: var(--accent); }
+.auj .case:not(.pleine) { border-color: var(--accent); color: var(--accent); }
+.passe .nom-jour, .passe .case { opacity: 0.45; }
+.plus-case { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 20px; font-weight: 400; color: #9aa596; }
+.auj .plus-case { color: var(--accent); }
 .centre { text-align: center; font-weight: 600; }
 .case { min-height: 52px; border-radius: 14px; cursor: pointer; padding: 6px 8px; font-size: 12px; font-weight: 600; text-align: left; line-height: 1.2; border: 1.5px dashed #c9d0c6; background: transparent; color: var(--encre); font-family: inherit; overflow-wrap: anywhere; }
 .case.pleine { border: 0; }
@@ -260,3 +266,5 @@ button:disabled { opacity: 0.6; }
 .bandeau-completer { background: var(--alerte-fond); color: var(--alerte-texte); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .bandeau-completer p { margin: 0; line-height: 1.45; }
 .bandeau-completer .principal { flex: none; height: 46px; border-radius: 14px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
+/* Fiche : « Je l'ai faite » et « Mettre au menu » restent posés en bas pendant que la recette défile. */
+.actions-fiche { position: sticky; bottom: 0; z-index: 2; background: #fff; margin: 0 -20px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e3e8e0; }

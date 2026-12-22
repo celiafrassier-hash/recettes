@@ -196,7 +196,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             )}
           </section>
 
-          <div className="boutons">
+          <div className="boutons actions-fiche">
             <button className={fait(moi) ? 'principal fait' : 'secondaire'} aria-pressed={fait(moi)} onClick={() => marquer(!fait(moi))}>
               {fait(moi) ? 'Déjà faite ✓' : 'Je l’ai faite'}
             </button>
