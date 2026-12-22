@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react';
-import { fautes, ignorer, type Faute } from './lib/fautes';
+import { chargerMots, fautes, ignorer, motsPrets, type Faute } from './lib/fautes';
 
 type Champ = HTMLInputElement & HTMLTextAreaElement;
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { texte: string; setTexte: (t: string) => void; rows?: number };
@@ -13,11 +13,13 @@ export function ZoneFautes({ texte, setTexte, rows, ...reste }: Props) {
   const bulle = useRef<HTMLDivElement>(null);
   const minuteur = useRef<ReturnType<typeof setTimeout>>();
   const [frappe, setFrappe] = useState(-1); // fin du mot en cours de frappe : pas souligné avant une pause
+  const [, setPret] = useState(motsPrets); // redessine le champ quand la liste de mots arrive
   const [ouverte, setOuverte] = useState<Faute | null>(null);
   const liste = fautes(texte).filter((f) => f.debut + f.mot.length !== frappe);
   const Tag = (rows ? 'textarea' : 'input') as 'input';
 
   useEffect(() => () => clearTimeout(minuteur.current), []);
+  useEffect(() => { if (!motsPrets()) void chargerMots().then(() => setPret(motsPrets())); }, []);
 
   // Une ligne : chaque écran a son style de champ, le double le copie. Les marges deviennent des bords, qui coupent
   // le texte au même endroit que le champ quand il défile.

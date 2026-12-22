@@ -6,7 +6,7 @@ export type Faute = { debut: number; mot: string; bon: string };
 
 // Mots justes que le dictionnaire d'aliments n'a pas : unités et mots de tous les jours.
 // shortcut: liste à la main ; y ajouter un mot juste qui se fait souligner à tort.
-const COURANTS = `gramme litre soupe café cuillère cuillères paquet sachet boîte boite gousse tranche botte verre brin poignée noisette
+const COURANTS = `compotée compotées autrice validez émoji juice blend mais marche marches cote cotes gramme litre soupe café cuillère cuillères paquet sachet boîte boite gousse tranche botte verre brin poignée noisette
 bouquet brique morceau morceaux feuille tablespoon teaspoon pound pinch clove slice bunch avec sans pour dans plus moins environ selon goût
 grand grande petit petite gros grosse grosses belle beau beaux bonne quelques bien votre choix option facultatif cuisson servir reste demi demie
 jeune blanc blanche noir noire rouge vert verte jaune brun brune doux douce type nature maison moulu moulue poudre dés rondelle lamelle cube
@@ -73,10 +73,50 @@ const cle = (w: string) => w.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, '
 const pluriels = (w: string) => (/[sxz]$/.test(w) ? [w] : [w, w + 's']);
 const CONNUS = new Set([...mots.flatMap((m) => m.match(/\p{L}+/gu) ?? []), ...motsFrancais, ...COURANTS, ...PHRASES, ...VERBES, ...VERBES_IR].flatMap(pluriels).map(cle));
 const CIBLES = [...new Set([...motsFrancais, ...PHRASES, ...VERBES.filter((v) => /(er|ez|e)$/.test(v)), ...VERBES_IR.filter((v) => /(r|ssez)$/.test(v))].filter((w) => w.length > 3).map((w) => w.toLowerCase()).flatMap(pluriels))].map((bon) => ({ cle: cle(bon), bon }));
-// Pluriels et féminins (« poireaux », « surgelées », « pimentée ») : le même mot avec une autre fin.
-const racine = (w: string) => w.replace(/e*[sx]?$/, '');
-const RACINES = new Set([...CONNUS].map(racine));
-const connu = (m: string) => CONNUS.has(m) || CONNUS.has(m + 's') || (racine(m) !== m && RACINES.has(racine(m)));
+const connu = (m: string) => CONNUS.has(m) || CONNUS.has(m.replace(/(?<!s)[sx]$/, ''));
+// Accents oubliés (« epinard ») : le mot sans accent, s'il n'existe pas tel quel en français. Deux possibles (émincé, émince) : celui du dictionnaire.
+const oe = (w: string) => w.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae'); // « oeuf » n'est pas une faute : pas de œ sur un clavier
+const ACCENTS = new Map<string, string | null>();
+for (const w of [...motsFrancais, ...COURANTS, ...PHRASES, ...VERBES, ...VERBES_IR].flatMap(pluriels)) {
+  const m = w.toLowerCase(), k = cle(w);
+  if (k === oe(m)) ACCENTS.set(k, null);
+  else if (!ACCENTS.has(k)) ACCENTS.set(k, m);
+}
+// La grande liste de français (Lexique, 59 000 mots) se charge à part, pour ne pas ralentir l'ouverture de l'appli.
+// Avant qu'elle arrive, rien n'est souligné. Une ligne par niveau de fréquence ; la dernière : connus, jamais proposés.
+const NIVEAUX: Map<string, string>[] = [];
+let chargement: Promise<void> | undefined;
+export const chargerMots = () => (chargement ??= import('./mots-courants.txt?raw').then(({ default: liste }) => {
+  const lignes = liste.trim().split('\n').map((l) => l.split(' '));
+  const tous = new Set(lignes.flat());
+  lignes.forEach((l, n) => {
+    const niveau = new Map<string, string>();
+    for (const w of l) {
+      const k = cle(w);
+      CONNUS.add(k);
+      if (!niveau.has(k) && n < lignes.length - 1) niveau.set(k, w);
+      if (k !== oe(w) && !tous.has(k) && !ACCENTS.has(k)) ACCENTS.set(k, w);
+    }
+    if (n < lignes.length - 1) NIVEAUX.push(niveau);
+  });
+}, () => { chargement = undefined; })); // hors ligne : on réessaiera au prochain champ
+export const motsPrets = () => NIVEAUX.length > 0;
+
+// Lettres doublées au mauvais endroit (« carrote », « corriandre ») : le même mot, une fois chaque double réduite à une lettre.
+const simple = (k: string) => k.replace(/(.)\1/g, '$1');
+const DOUBLES = new Map(CIBLES.map((c) => [simple(c.cle), c.bon]));
+
+// Tous les mots à une lettre près (en trop, oubliée, changée, ou deux inversées) : bien plus rapide que comparer aux 59 000.
+function* voisins(m: string) {
+  for (let i = 0; i <= m.length; i++) {
+    const a = m.slice(0, i);
+    const b = m.slice(i);
+    if (b) yield a + b.slice(1);
+    if (b.length > 1) yield a + b[1] + b[0] + b.slice(2);
+    for (const c of 'abcdefghijklmnopqrstuvwxyz') { yield a + c + b; if (b) yield a + c + b.slice(1); }
+  }
+}
+
 const IGNORES = new Set<string>(); // « Ignorer » : jusqu'à la fermeture de l'appli
 
 export const ignorer = (mot: string) => void IGNORES.add(cle(mot));
@@ -100,10 +140,17 @@ function ecart(a: string, b: string, max: number): number {
 // Le bon mot, ou undefined si le mot est connu, trop court (« Kiri » deviendrait « Kiwi ») ou ne ressemble à rien.
 export function proposer(mot: string): string | undefined {
   const m = cle(mot);
-  if (m.length < 5 || IGNORES.has(m)) return undefined;
-  if (!VUS.has(m)) VUS.set(m, connu(m) ? undefined : plusProche(m));
-  const bon = VUS.get(m);
-  return bon && mot[0] !== mot[0].toLowerCase() ? bon[0].toUpperCase() + bon.slice(1) : bon;
+  if (m.length < 4 || IGNORES.has(m) || !motsPrets()) return undefined;
+  let bon = m === oe(mot) ? ACCENTS.get(m) : undefined;
+  if (!bon && m.length > 4) {
+    if (!VUS.has(m)) VUS.set(m, connu(m) ? undefined : plusProche(m) ?? DOUBLES.get(simple(m)));
+    bon = VUS.get(m);
+    // Une majuscule peut être une marque (Boursin) : on ne la corrige que vers un mot de cuisine.
+    if (!bon && mot === mot.toLowerCase() && !connu(m)) bon = courant(m);
+  }
+  if (!bon) return undefined;
+  if (mot === mot.toUpperCase()) return bon.toUpperCase();
+  return mot[0] !== mot[0].toLowerCase() ? bon[0].toUpperCase() + bon.slice(1) : bon;
 }
 
 const VUS = new Map<string, string | undefined>(); // chaque mot n'est cherché qu'une fois : sinon la saisie rame
@@ -118,6 +165,15 @@ function plusProche(m: string): string | undefined {
     if (e <= max && s < score) { score = s; bon = c.bon; }
   }
   return bon;
+}
+
+const PROCHES = new Map<string, string | undefined>();
+function courant(m: string): string | undefined {
+  if (!PROCHES.has(m)) {
+    const v = [...voisins(m)].sort((a, b) => +(b[0] === m[0]) - +(a[0] === m[0]));
+    PROCHES.set(m, NIVEAUX.flatMap((n) => v.filter((w) => n.has(w)).map((w) => n.get(w)!))[0]);
+  }
+  return PROCHES.get(m);
 }
 
 export function fautes(texte: string): Faute[] {
