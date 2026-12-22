@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RAYONS, type Rayon } from './lib/aliments';
-import { couleurDe, type Recette } from './lib/carnet';
+import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
 import { JOURS, type AjLigne, type CaseLigne } from './lib/menu';
@@ -64,6 +64,8 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const lignes = res.lignes.map((l) => ({ ...l, rayon: rayons[norm(l.name)] ?? l.rayon }));
   const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r);
   const retires = ajustements.filter((a) => a.retire);
+  // Mêmes couleurs que dans le menu de la semaine.
+  const teintes = couleursSemaine([...cases].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
   const libres = cases.filter((c) => c.plaisir && c.nom).sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir'));
   const parRayon = (Object.keys(RAYONS) as Rayon[]).map((ry) => ({ ry, lignes: lignes.filter((l) => l.rayon === ry).sort((a, b) => Number(a.coche) - Number(b.coche) || a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.lignes.length);
 
@@ -117,7 +119,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
         <div className="plats">
           {plats.map(({ r, n }) => (
             <button key={r!.id} aria-pressed={seul === r!.id} className={seul && seul !== r!.id ? 'plat pale' : 'plat'} onClick={() => setSeul(seul === r!.id ? null : r!.id)}>
-              <span style={{ background: couleurDe(r!) }} />
+              <span style={{ background: teintes.get(r!.id) }} />
               <strong>{r!.nom}</strong>
               <span className="petit">{n} portion{n > 1 ? 's' : ''}</span>
             </button>

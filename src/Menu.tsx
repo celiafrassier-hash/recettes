@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Categories } from './Carnet';
-import { chercher, couleurDe, type Recette } from './lib/carnet';
+import { chercher, couleurDe, couleursSemaine, type Recette } from './lib/carnet';
 import { JOURS, JOURS_LONGS, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { libelleSemaine, lundiDe } from './lib/semaines';
 import { useDescendre } from './Poignee';
@@ -33,6 +33,9 @@ export function nomSemaine(lundi: Date): string {
 export default function Menu({ semaine, changerSemaine, cases, recettes, categories, faites, choix, setChoix, toucherCase, noter, enlever, deplacer, demande, ajouterIngredients, plusTard }: Props) {
   const passee = semaine < lundiDe(new Date());
   const nom = (id: string | null) => recettes.find((r) => r.id === id);
+  // Dans la semaine, deux recettes différentes n'ont jamais la même couleur.
+  const teintes = couleursSemaine([...cases].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => nom(c.recette) ?? []));
+  const teinte = (r: Recette) => teintes.get(r.id) ?? couleurDe(r);
   // Recettes déjà au menu cette semaine d'abord, puis le reste du carnet par ordre alphabétique.
   const auMenu = new Set(cases.map((c) => c.recette));
   // Feuille de choix : pour la rangée du haut, ou pour ajouter un plat à un repas précis.
@@ -137,7 +140,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
       ) : (
         <div className="choix-recette">
           {choix ? (
-            <div className="choisie" style={{ background: choisie ? couleurDe(choisie) : BEIGE }}>
+            <div className="choisie" style={{ background: choisie ? teinte(choisie) : BEIGE }}>
               <strong>{choisie?.nom ?? (choix.nom ? `✎ ${choix.nom}` : 'Plaisir')}{choix.personnes > 1 ? ` · ${choix.personnes} pers.` : ''}</strong>
               <button className="lien-bouton" onClick={() => setFeuille('rangee')}>Changer</button>
               <button className="croix" aria-label="Ne plus poser cette recette" onClick={() => setChoix(null)}>×</button>
@@ -172,7 +175,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
               return (
                 <button key={moment} className={['case', c && 'pleine', souleve && 'souleve', vise && 'visee'].filter(Boolean).join(' ')}
                   disabled={passee} data-jour={jour} data-moment={moment}
-                  style={{ background: c?.plaisir ? BEIGE : r ? couleurDe(r) : undefined }}
+                  style={{ background: c?.plaisir ? BEIGE : r ? teinte(r) : undefined }}
                   aria-label={`${j} ${moment} : ${texte || 'vide'}${c?.note ? ', ' + c.note : ''}`}
                   {...(c && !passee ? gestes(p) : {})}
                   onClick={() => {

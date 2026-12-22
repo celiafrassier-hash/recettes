@@ -23,7 +23,8 @@ export type Recette = {
 export type Statut = { recette: string; membre: string; valeur: 'a_tester' | 'deja_faite' };
 
 export const CATEGORIES = ['Poulet', 'Viande rouge', 'Poisson', 'Légumes', 'Pâtes & riz', 'Végé', 'Salade', 'Asiatique', 'Soupe', 'Dessert', 'Petit-déj'];
-const COULEURS = ['#CFE3D4', '#BFDCEB', '#F6E7C8', '#F4E1A6', '#F2C6D6', '#F6C9B8', '#FFF1E6'];
+// Pas de beige (#F6E7C8) : il est réservé aux plats écrits à la main et à « Plaisir ».
+const COULEURS = ['#CFE3D4', '#BFDCEB', '#F4E1A6', '#F2C6D6', '#F6C9B8', '#DCD3EE', '#C8EBE2', '#D6E6B5', '#C9D3EE', '#E8D0E8', '#FFF1E6'];
 
 // Couleur de la carte : choisie une fois pour toutes à partir de l'identifiant.
 export function couleurDe(r: Pick<Recette, 'id' | 'couleur'>): string {
@@ -31,6 +32,21 @@ export function couleurDe(r: Pick<Recette, 'id' | 'couleur'>): string {
   let h = 0;
   for (const c of r.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return COULEURS[h % COULEURS.length];
+}
+
+// Couleurs d'une semaine de menu : une même recette garde sa couleur, deux recettes différentes n'ont jamais la même
+// (tant qu'il y en a moins que de couleurs). Chacune garde sa couleur du carnet si elle est libre.
+export function couleursSemaine(recettes: Pick<Recette, 'id' | 'couleur'>[]): Map<string, string> {
+  const res = new Map<string, string>();
+  const prises = new Set<string>();
+  for (const r of recettes) {
+    if (res.has(r.id)) continue;
+    const propre = couleurDe(r);
+    const c = !prises.has(propre) ? propre : COULEURS.find((x) => !prises.has(x)) ?? propre;
+    res.set(r.id, c);
+    prises.add(c);
+  }
+  return res;
 }
 
 // Recherche dans nom, mots-clés et ingrédients ; ignore accents, majuscules, pluriel simple. Tous les mots doivent être trouvés.

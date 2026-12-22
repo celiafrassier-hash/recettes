@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCompleter, chercher, couleurDe, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, couleursSemaine, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -73,5 +73,14 @@ describe('aCompleter', () => {
     expect(aCompleter({ ingredients: [], etapes: '' })).toBe('ingredients');
     expect(aCompleter({ ingredients: parseIngredients('sel'), etapes: '  ' })).toBe('etapes');
     expect(aCompleter({ ingredients: parseIngredients('sel'), etapes: 'Saler.' })).toBeNull();
+  });
+});
+
+describe('couleursSemaine', () => {
+  it('même recette = même couleur, recettes différentes = couleurs différentes, jamais le beige', () => {
+    const rs = Array.from({ length: 11 }, (_, i) => ({ id: `r${i}`, couleur: null }));
+    const m = couleursSemaine([...rs, rs[0]]);
+    expect(new Set(m.values()).size).toBe(11);
+    expect([...m.values()]).not.toContain('#F6E7C8');
   });
 });

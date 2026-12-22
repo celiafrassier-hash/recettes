@@ -7,7 +7,7 @@ import Courses from './Courses';
 import Fiche from './Fiche';
 import type { Rayon } from './lib/aliments';
 import { norm } from './lib/texte';
-import { couleurDe, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
+import { couleurDe, couleursSemaine, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
 import { cleLien, extraireLien } from './lib/liens';
 import { JOURS_LONGS, reunir, toucher, type AjLigne, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { reduire } from './lib/photo';
@@ -357,6 +357,9 @@ export default function App() {
   // « Aujourd'hui » suit toujours le jour réel, même le dimanche.
   const auj = new Date();
   const jourAuj = (auj.getDay() + 6) % 7;
+  // Mêmes couleurs que dans le menu de la semaine.
+  const casesAuj = (d?.cases ?? []).filter((x) => x.semaine === cleSemaine(lundiDe(auj)));
+  const teintes = couleursSemaine([...casesAuj].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
   const repas = (['midi', 'soir'] as Moment[]).map((moment) => {
     const plats = (d?.cases ?? []).filter((x) => x.semaine === cleSemaine(lundiDe(auj)) && x.jour === jourAuj && x.moment === moment).sort((x, y) => x.plat - y.plat);
     const noms = plats.map((x) => (x.plaisir ? x.nom ?? 'Plaisir · on improvise' : recettes.find((y) => y.id === x.recette)?.nom)).filter(Boolean);
@@ -394,7 +397,7 @@ export default function App() {
                 <span className="etiquette">Aujourd'hui · {JOURS_LONGS[jourAuj]}</span>
                 {repas.map(({ moment, c, noms, r }) => (
                   <button key={moment} onClick={() => (r ? setOuverte({ id: r.id }) : setOnglet('menu'))}>
-                    <span className="pave" style={{ background: c?.plaisir ? '#F6E7C8' : r ? couleurDe(r) : 'rgba(255,255,255,0.12)' }} />
+                    <span className="pave" style={{ background: c?.plaisir ? '#F6E7C8' : r ? teintes.get(r.id) ?? couleurDe(r) : 'rgba(255,255,255,0.12)' }} />
                     <span>
                       <span className="quand">{moment === 'midi' ? 'Ce midi' : 'Ce soir'}</span>
                       <span className="quoi">{noms || 'Rien de prévu'}{c?.note ? ` · ${c.note}` : ''}</span>
