@@ -26,12 +26,15 @@ export function legendeDe(description: string): string {
 
 // « Ingrédients », aussi « Les ingrédients pour 4 personnes : ».
 const TITRE_ING = /^((les|mes)\s+)?ingr[ée]dients?\b/i;
-const TITRE_ETAPES = /^(recette|pr[ée]paration|[ée]tapes?|instructions?|m[ée]thode|cuisson|r[ée]alisation)\b/i;
+// Avec un article, seulement la ligne entière (« La préparation : »), pas « La recette parfaite pour cet hiver ».
+const TITRE_ETAPES = /^(recette|pr[ée]paration|[ée]tapes?|instructions?|m[ée]thode|cuisson|r[ée]alisation)\b|^(la|les|ma)\s+(recette|pr[ée]paration|[ée]tapes?)\s*:?\s*$/i;
 const sansPuce = (l: string) => l.replace(/^[^\p{L}\p{N}½¼¾]+/u, '').trim();
 // Ce qui suit « Titre (pour 2) : », s'il y a quelque chose sur la même ligne.
 const apresTitre = (l: string) => l.replace(/^[^:]*:?/, '').trim();
 // Une vraie phrase (≥ 6 mots, finit par . ! ?) n'est pas un ingrédient : on passe aux étapes.
-const phrase = (l: string) => /[.!?]$/.test(l) && l.split(/\s+/).length >= 6;
+// Les émojis de fin (« sans exploser le budget ! 😍💸 ») ne comptent pas.
+const sansEmojiFin = (l: string) => l.replace(/[\s\p{Extended_Pictographic}\u200d\ufe0f]+$/u, '');
+const phrase = (l: string) => /[.!?…]$/.test(sansEmojiFin(l)) && l.split(/\s+/).length >= 6;
 // Ligne faite seulement de #mots-clés ou de @comptes.
 const tags = (l: string) => /^([#@]\S+\s*)+$/.test(l);
 
@@ -53,9 +56,12 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
   // Pas de titre « Ingrédients » mais au moins 2 lignes avec une quantité : on repère la liste toute seule.
   // La 1re ligne est le titre du post (« 3 idées de bowls »), jamais un ingrédient.
   const devine = !aDesIng && lignes.slice(1).filter(quantite).length >= 2;
+  // … sauf si la légende commence directement par la liste (« 220 ml d’eau tiède », puis « 1 sachet de levure »).
+  const listeDesLeDebut = devine && quantite(lignes[0]) && quantite(lignes[1] ?? '');
   let etat: 'avant' | 'ing' | 'etapes' = aDesTitres || devine ? 'avant' : 'etapes';
   const ing: string[] = [];
   const etapes: string[] = [];
+  const intro: string[] = [];
   let portions = portionsParDefaut;
 
   for (const [i, l] of lignes.entries()) {
@@ -63,7 +69,7 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
       portions = Number(l.match(POUR)![1]) || portions;
     } else if (etat === 'ing' && /:$/.test(l) && !TITRE_ETAPES.test(l)) {
       // sous-titre seul (« Pour la sauce : ») : ce n'est pas un ingrédient
-    } else if (devine && etat === 'avant' && i > 0 && quantite(l)) {
+    } else if (devine && etat === 'avant' && (i > 0 || listeDesLeDebut) && quantite(l)) {
       etat = 'ing';
       ing.push(l);
     } else if (devine && etat === 'ing' && !TITRE_ETAPES.test(l)) {
@@ -73,7 +79,7 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
         etapes.push(l);
       }
     } else if (devine && etat === 'avant' && !aDesTitres) {
-      etapes.push(l); // intro du post : gardée, comme avant
+      intro.push(l); // intro du post : gardée seulement s'il n'y a pas d'étapes après la liste
     } else if (TITRE_ING.test(l) && etat !== 'ing') {
       etat = 'ing';
       const pour = l.match(/pour\s+(\d+)/i);
@@ -84,7 +90,7 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
       etat = 'etapes';
       const reste = l.includes(':') ? apresTitre(l) : '';
       if (reste) etapes.push(reste);
-    } else if (etat === 'ing' && (phrase(l) || (/[.!?]$/.test(l) && !ingredientSeul(l)))) {
+    } else if (etat === 'ing' && (phrase(l) || (/[.!?…]$/.test(sansEmojiFin(l)) && !ingredientSeul(l)))) {
       // « Préchauffer le four à 180°C. » : phrase courte, mais ni quantité ni aliment → étapes.
       etat = 'etapes';
       etapes.push(l);
@@ -99,5 +105,5 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
   const texteIng = ing
     .map((l) => (/^[^:\d]{1,40}:\s*\S/.test(l) ? apresTitre(l) : l).replace(/@[\w.]+/g, '').replace(/\s+([,;])/g, '$1').trim())
     .join('\n');
-  return { ingredients: parseIngredients(texteIng, portions), etapes: etapes.join('\n'), portions };
+  return { ingredients: parseIngredients(texteIng, portions), etapes: (etapes.length ? etapes : intro).join('\n'), portions };
 }

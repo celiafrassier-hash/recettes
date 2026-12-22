@@ -76,7 +76,7 @@ describe('decouper', () => {
 });
 
 describe('decouper sans titre « Ingrédients »', () => {
-  it('repère la liste grâce aux quantités, le reste va dans les étapes', () => {
+  it('repère la liste grâce aux quantités, le reste va dans les étapes, sans l’intro du post', () => {
     const r = decouper(`CURRY DE POIS CHICHES 🍛
 Pour 2 personnes
 1 oignon
@@ -91,7 +91,7 @@ Ajouter le reste et laisser mijoter 10 min.
     expect(r.portions).toBe(2);
     expect(r.ingredients.map((i) => i.name)).toEqual(['oignon', 'pois chiches', 'lait de coco', 'curry', 'Sel', 'poivre']);
     expect(r.ingredients[1]).toEqual({ name: 'pois chiches', qty: 100, unit: 'g' });
-    expect(r.etapes).toBe("CURRY DE POIS CHICHES 🍛\nFaire revenir l'oignon dans un peu d'huile.\nAjouter le reste et laisser mijoter 10 min.");
+    expect(r.etapes).toBe("Faire revenir l'oignon dans un peu d'huile.\nAjouter le reste et laisser mijoter 10 min.");
   });
 
   it('avec « Préparation : » seulement, les ingrédients du dessus ne sont plus perdus', () => {
@@ -119,5 +119,43 @@ Couper les fruits en dés et les mettre dans un plat.`);
     expect(r.portions).toBe(4);
     expect(r.ingredients.map((i) => i.name)).toEqual(['pommes', 'poires', 'farine', 'beurre']);
     expect(r.etapes).toBe('Préchauffer le four à 180°C.\nCouper les fruits en dés et les mettre dans un plat.');
+  });
+});
+
+describe('import : cas vus dans le vrai carnet (22/12/2026)', () => {
+  it('virgule entre parenthèses, « de » collé, « c-à-c », « 1 ½ »', () => {
+    const r = decouper(`Pad kra pao
+Ingrédients :
+200 g de viande hachée (porc, bœuf ou poulet)
+20 g de\u00a0burrata
+1 c-à-c de cannelle
+1 ½ c. à soupe de sauce soja
+1/2 c.à.c vanille`, 1);
+    expect(r.ingredients).toEqual([
+      { name: 'viande hachée (porc, bœuf ou poulet)', qty: 200, unit: 'g' },
+      { name: 'burrata', qty: 20, unit: 'g' },
+      { name: 'cannelle', qty: 1, unit: 'càc' },
+      { name: 'sauce soja', qty: 1.5, unit: 'càs' },
+      { name: 'vanille', qty: 0.5, unit: 'càc' },
+    ]);
+  });
+
+  it('commentaires finis par un émoji et « Et beaucoup de love. » ne sont pas des ingrédients', () => {
+    const r = decouper(`Orzo
+Ingrédients :
+150 g d'orzo
+Une recette crémeuse, réconfortante et gourmande, sans exploser le budget ! 😍💸
+Et beaucoup de love 💞.`);
+    expect(r.ingredients.map((i) => i.name)).toEqual(['orzo']);
+  });
+
+  it('liste dès la 1re ligne, puis « La préparation : »', () => {
+    const r = decouper(`220 ml d’eau tiède
+1 sachet levure boulangère sèche
+600 gr de farine
+La préparation :
+Mélanger le tout.`);
+    expect(r.ingredients.map((i) => i.name)).toEqual(['eau tiède', 'levure boulangère sèche', 'farine']);
+    expect(r.etapes).toBe('Mélanger le tout.');
   });
 });

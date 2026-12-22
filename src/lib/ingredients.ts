@@ -38,6 +38,14 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
     qty = toNum(m[1]);
     if (m[2]) qty = (qty + toNum(m[2])) / 2; // « 2-3 » → 2,5
     line = line.slice(m[0].length);
+    // « 1 ½ » ou « 1 1/2 » : on ajoute la fraction.
+    const f = !m[2] && /^\d+$/.test(m[1]) && line.match(/^(½|¼|¾|\d\/\d)\s*/);
+    if (f) {
+      qty += toNum(f[1]);
+      line = line.slice(f[0].length);
+    }
+    // « c-à-c », « c.à.s », « c. à soupe » → càc / càs.
+    line = line.replace(/^c[\s.\-]*[àa][\s.\-]*(s(?:oupe)?|c(?:af[ée])?)(?![\p{L}])\.?/iu, (_, x: string) => (x[0].toLowerCase() === 's' ? 'càs' : 'càc'));
     const u = line.match(UNIT_RE);
     if (u) {
       const [base, factor] = UNITS[u[1].toLowerCase()];
@@ -48,15 +56,16 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
       unit = 'pièce';
     }
   }
-  const name = line.replace(/^(de |d’|d'|des )/i, '').trim();
+  const name = line.replace(/^(?:(?:de|des)\s+|d['’]\s*)/i, '').trim();
   if (!name) return null;
   return { name, qty: qty / (pour || 1), unit };
 }
 
-// Sépare sur retour à la ligne ou virgule, SAUF virgule décimale (« 1,5 kg »).
+// Sépare sur retour à la ligne ou virgule, SAUF virgule décimale (« 1,5 kg ») et virgule entre parenthèses
+// (« viande hachée (porc, bœuf ou poulet) »).
 export function parseIngredients(text: string, pour = 1): Ingredient[] {
   return text
-    .split(/\n|,(?!\d)/)
+    .split(/\n|,(?!\d)(?![^(]*\))/)
     .map((s) => parseLine(s, pour))
     .filter((x): x is Ingredient => x !== null);
 }
