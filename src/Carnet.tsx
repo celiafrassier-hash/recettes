@@ -95,8 +95,11 @@ type Props = { recettes: Recette[]; categories: string[]; creerCategorie: (nom: 
 export default function Carnet({ recettes, categories, creerCategorie, supprimerCategorie, membres, statuts, moi, ouvrir, nouvelle, lecture }: Props) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
-  const liste = chercher(recettes, q, cat);
+  // Onglets « où en est la recette », à combiner avec les catégories « quel genre de plat ».
+  const [etat, setEtat] = useState<'toutes' | 'tester' | 'completer'>('toutes');
   const fait = (r: string, m: string) => statuts.some((s) => s.recette === r && s.membre === m && s.valeur === 'deja_faite');
+  const nbCompleter = recettes.filter((r) => aCompleter(r)).length;
+  const liste = chercher(recettes, q, cat).filter((r) => (etat === 'tester' ? !fait(r.id, moi) : etat === 'completer' ? !!aCompleter(r) : true));
 
   return (
     <div className="carnet">
@@ -105,10 +108,15 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
         <span className="cache">Rechercher une recette</span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="crevettes, ravioles, gratin…" />
       </label>
+      <div className="onglets-etat" role="group" aria-label="Où en est la recette">
+        <button aria-pressed={etat === 'toutes'} onClick={() => setEtat('toutes')}>Toutes</button>
+        <button aria-pressed={etat === 'tester'} onClick={() => setEtat('tester')}>À tester</button>
+        {nbCompleter > 0 && <button className="completer" aria-pressed={etat === 'completer'} onClick={() => setEtat('completer')}>! À compléter {nbCompleter}</button>}
+      </div>
       <Categories recettes={recettes} categories={categories} cat={cat} setCat={setCat} creerCategorie={creerCategorie} supprimerCategorie={supprimerCategorie} />
       <div className="petit">
         {recettes.length === 0 ? 'Le carnet est vide : touche + pour ajouter une recette, ou partage une vidéo depuis Instagram.'
-          : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}`}
+          : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat || etat !== 'toutes' ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}`}
       </div>
       <div className="grille">
         {liste.map((r) => {

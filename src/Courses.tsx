@@ -3,7 +3,7 @@ import { RAYONS, type Rayon } from './lib/aliments';
 import { couleurDe, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
-import type { AjLigne, CaseLigne } from './lib/menu';
+import { JOURS, type AjLigne, type CaseLigne } from './lib/menu';
 import { libelleSemaine } from './lib/semaines';
 import { norm } from './lib/texte';
 import { Poignee, usePoignee } from './Poignee';
@@ -64,6 +64,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const lignes = res.lignes.map((l) => ({ ...l, rayon: rayons[norm(l.name)] ?? l.rayon }));
   const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r);
   const retires = ajustements.filter((a) => a.retire);
+  const libres = cases.filter((c) => c.plaisir && c.nom).sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir'));
   const parRayon = (Object.keys(RAYONS) as Rayon[]).map((ry) => ({ ry, lignes: lignes.filter((l) => l.rayon === ry).sort((a, b) => Number(a.coche) - Number(b.coche) || a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.lignes.length);
 
   // Glisser un article dans un autre rayon : Popote retient ce rayon pour cet aliment.
@@ -103,6 +104,14 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
         <span><strong>{nomSemaine(semaine)}</strong><span className="petit">{libelleSemaine(semaine)} · par rayon</span></span>
         <button aria-label="Semaine suivante" onClick={() => changerSemaine(1)}>›</button>
       </div>
+
+      {libres.length > 0 && (
+        <div className="rappel-libres">
+          <strong>Repas sans recette</strong>
+          {libres.map((c) => <span key={`${c.jour}${c.moment}${c.plat}`}>{c.nom} · {JOURS[c.jour].toLowerCase()}. {c.moment}</span>)}
+          <span className="petit">Pense à ce qu'il te faut pour ces plats.</span>
+        </div>
+      )}
 
       {plats.length > 0 ? (
         <div className="plats">

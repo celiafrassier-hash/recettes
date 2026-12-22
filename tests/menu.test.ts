@@ -21,3 +21,12 @@ describe('réunir deux repas', () => {
   });
   it('la même recette des deux côtés ne se double pas', () => expect(reunir([c({})], [c({ jour: 3 })], 3, 'midi')).toHaveLength(1));
 });
+
+describe('repas sans recette', () => {
+  it('un autre plat écrit à la main s’ajoute, le même est déjà là', () => {
+    const repas = [c({ recette: null, plaisir: true, nom: 'haricots patates' })];
+    expect(toucher(repas, { recette: 'plaisir', personnes: 1, nom: 'haricots patates' })).toEqual({ action: 'deja' });
+    expect(toucher(repas, { recette: 'plaisir', personnes: 1, nom: 'salade' })).toEqual({ action: 'poser', plat: 1 });
+    expect(toucher(repas, { recette: 'plaisir', personnes: 1 })).toEqual({ action: 'poser', plat: 1 });
+  });
+});

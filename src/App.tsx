@@ -107,7 +107,8 @@ export default function App() {
       supabase.from('membre').select('id, prenom, initiale, email'),
       supabase.from('recette').select('*').order('creee_le', { ascending: false }),
       supabase.from('statut').select('*'),
-      supabase.from('case_menu').select('semaine, jour, moment, plat, recette, plaisir, personnes, note'),
+      // « * » : marche avant comme après la colonne `nom` (supabase/maj-repas-libre.sql).
+      supabase.from('case_menu').select('*'),
       supabase.from('ajustement').select('semaine, cle, coche, retire, qty, ajoute, nom, unite'),
       supabase.from('categorie').select('nom').order('nom'),
       supabase.from('rayon_aliment').select('cle, rayon'),
@@ -239,7 +240,7 @@ export default function App() {
     if (geste.action === 'deja') return setMessage('Déjà dans ce repas');
     const plaisir = c.recette === 'plaisir';
     // La note est celle du repas : un plat ajouté la reprend.
-    const ligne: CaseLigne = { semaine: sem, jour, moment, plat: geste.plat, recette: plaisir ? null : c.recette, plaisir, personnes: c.personnes, note: repas[0]?.note ?? null };
+    const ligne: CaseLigne = { semaine: sem, jour, moment, plat: geste.plat, recette: plaisir ? null : c.recette, plaisir, personnes: c.personnes, note: repas[0]?.note ?? null, ...(plaisir && c.nom ? { nom: c.nom } : {}) };
     const { error } = await supabase.from('case_menu').upsert(ligne);
     if (error) return setMessage(ERREUR);
     maj((x) => ({ ...x, cases: [...x.cases.filter((y) => !(y.semaine === sem && y.jour === jour && y.moment === moment && y.plat === geste.plat)), ligne] }));
@@ -358,7 +359,7 @@ export default function App() {
   const jourAuj = (auj.getDay() + 6) % 7;
   const repas = (['midi', 'soir'] as Moment[]).map((moment) => {
     const plats = (d?.cases ?? []).filter((x) => x.semaine === cleSemaine(lundiDe(auj)) && x.jour === jourAuj && x.moment === moment).sort((x, y) => x.plat - y.plat);
-    const noms = plats.map((x) => (x.plaisir ? 'Plaisir · on improvise' : recettes.find((y) => y.id === x.recette)?.nom)).filter(Boolean);
+    const noms = plats.map((x) => (x.plaisir ? x.nom ?? 'Plaisir · on improvise' : recettes.find((y) => y.id === x.recette)?.nom)).filter(Boolean);
     const c = plats[0];
     return { moment, c, noms: noms.join(' + '), r: recettes.find((x) => x.id === plats.find((y) => y.recette)?.recette) };
   });

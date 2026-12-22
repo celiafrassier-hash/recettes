@@ -42,7 +42,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
   const [ouvert, setOuvert] = useState<Place | null>(null);
   // Un repas = un ou plusieurs plats (poulet moutarde + purée), dans l'ordre où on les a posés.
   const repasDe = (p: Place) => cases.filter((x) => x.jour === p.jour && x.moment === p.moment).sort((a, b) => a.plat - b.plat);
-  const nomPlat = (c: CaseLigne) => (c.plaisir ? 'Plaisir' : nom(c.recette)?.nom ?? '') + (c.personnes > 1 ? ` · ${c.personnes} pers.` : '');
+  const nomPlat = (c: CaseLigne) => (c.plaisir ? (c.nom ? `✎ ${c.nom}` : 'Plaisir') : nom(c.recette)?.nom ?? '') + (c.personnes > 1 ? ` · ${c.personnes} pers.` : '');
   const plats = ouvert ? repasDe(ouvert) : [];
 
   // Appui long : ouvre le repas. Appui long puis glisser : le déplace (il rejoint le repas où on le lâche).
@@ -138,7 +138,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
         <div className="choix-recette">
           {choix ? (
             <div className="choisie" style={{ background: choisie ? couleurDe(choisie) : BEIGE }}>
-              <strong>{choisie?.nom ?? 'Plaisir'}{choix.personnes > 1 ? ` · ${choix.personnes} pers.` : ''}</strong>
+              <strong>{choisie?.nom ?? (choix.nom ? `✎ ${choix.nom}` : 'Plaisir')}{choix.personnes > 1 ? ` · ${choix.personnes} pers.` : ''}</strong>
               <button className="lien-bouton" onClick={() => setFeuille('rangee')}>Changer</button>
               <button className="croix" aria-label="Ne plus poser cette recette" onClick={() => setChoix(null)}>×</button>
             </div>
@@ -202,9 +202,10 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
 
       {feuille && (
         <FeuilleChoix recettes={recettes} categories={categories} auMenu={auMenu} faites={faites}
-          choisir={(recette) => {
-            if (feuille === 'rangee') setChoix({ recette, personnes: 1 });
-            else toucherCase(feuille.jour, feuille.moment, { recette, personnes: 1 });
+          choisir={(recette, nomLibre) => {
+            const c = { recette, personnes: 1, ...(nomLibre ? { nom: nomLibre } : {}) };
+            if (feuille === 'rangee') setChoix(c);
+            else toucherCase(feuille.jour, feuille.moment, c);
             setFeuille(null);
           }} fermer={() => setFeuille(null)} />
       )}
@@ -250,9 +251,10 @@ function FeuilleRepas({ titre, plats, nomPlat, ajouter, retirer, supprimer, ferm
 // Feuille qui monte du bas : chercher une recette (nom, mots-clés, ingrédients) ou filtrer par catégorie.
 function FeuilleChoix({ recettes, categories, auMenu, faites, choisir, fermer }: {
   recettes: Recette[]; categories: string[]; auMenu: Set<string | null>; faites: Set<string>;
-  choisir: (recette: Choix['recette']) => void; fermer: () => void;
+  choisir: (recette: Choix['recette'], nom?: string) => void; fermer: () => void;
 }) {
   const [q, setQ] = useState('');
+  const [libre, setLibre] = useState('');
   const [cat, setCat] = useState('');
   const liste = chercher(recettes, q, cat).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const ligne = (r: Recette) => (
@@ -273,6 +275,15 @@ function FeuilleChoix({ recettes, categories, auMenu, faites, choisir, fermer }:
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
+        {/* Un plat qu'on sait faire, sans fiche : il va au menu avec son nom, et en rappel dans les courses. */}
+        <form className="repas-libre" onSubmit={(e) => { e.preventDefault(); const n = libre.trim().slice(0, 60); if (n) choisir('plaisir', n); }}>
+          <label>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" /></svg>
+            <span className="cache">Écrire un plat sans recette</span>
+            <input value={libre} onChange={(e) => setLibre(e.target.value)} maxLength={60} placeholder="Écris un plat (ex. haricots patates)" />
+          </label>
+          <button className="principal" aria-label="Mettre ce plat au menu" disabled={!libre.trim()}>+</button>
+        </form>
         <label className="recherche">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span className="cache">Chercher une recette</span>
