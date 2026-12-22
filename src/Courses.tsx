@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RAYONS, type Rayon } from './lib/aliments';
 import { couleursSemaine, type Recette } from './lib/carnet';
-import { afficherQty, BASIQUES, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
+import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
 import { JOURS, type AjLigne, type CaseLigne } from './lib/menu';
 import { libelleSemaine } from './lib/semaines';
@@ -148,7 +148,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
                 <Poignee nom={l.name} {...gl.prendre(k)} />
                 <button className="cocher" aria-pressed={l.coche} onClick={() => ajuster(l.cle, { coche: !l.coche })}>
                   <span className="case-a-cocher">{l.coche && <svg className="pop" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>}</span>
-                  <span className="nom">{l.name}</span>
+                  <span className="nom">{l.name}{environ(l.qty, l.unit, l.name) && <span className="environ"> {environ(l.qty, l.unit, l.name)}</span>}</span>
                 </button>
                 {corrige?.cle === l.cle ? (
                   <form onSubmit={(e) => { e.preventDefault(); corriger(l, corrige.texte); }}>

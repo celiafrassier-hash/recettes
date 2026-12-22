@@ -67,7 +67,6 @@ export function listeCourses(
       if (a.ajoute && a.nom && !lignes.has(cle)) lignes.set(cle, { cle, name: a.nom, qty: 0, unit: a.unite ?? '', rayon: rayonDe(a.nom), coche: false, ordre: ordreDe(a.nom) });
     }
   }
-  reunirGrammesEtPieces(lignes);
   const out: Ligne[] = [];
   for (const l of lignes.values()) {
     const a = ajustements[l.cle];
@@ -77,17 +76,12 @@ export function listeCourses(
   return { lignes: out, sansIngredients };
 }
 
-// « 200 g d'oignon » + « 1 oignon » : une seule ligne en pièces (le dictionnaire sait qu'un oignon pèse ~100 g).
-// Seulement quand les deux existent : « 500 g de carottes » seul reste en grammes.
-function reunirGrammesEtPieces(lignes: Map<string, Ligne>) {
-  for (const [cle, g] of lignes) {
-    if (g.unit !== 'g') continue;
-    const poids = infoAliment(g.name)?.poids;
-    const p = lignes.get(cle.replace(/\|g$/, '|pièce'));
-    if (!poids || !p) continue;
-    p.qty += g.qty / poids;
-    lignes.delete(cle);
-  }
+// « 110 g d'oignon » → « ≈ 1 » : une aide pour savoir combien en prendre, jamais une quantité changée.
+export function environ(q: number, unit: string, name: string): string {
+  const poids = unit === 'g' ? infoAliment(name)?.poids : 0;
+  if (!poids || !q) return '';
+  const n = Math.max(1, Math.round(q / poids));
+  return `≈ ${n} pièce${n > 1 ? 's' : ''}`;
 }
 
 function nombre(n: number): string {

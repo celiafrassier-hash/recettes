@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afficherQty, cleLigne, ingredientsNote, listeCourses, type RecetteCourses } from '../src/lib/courses';
+import { afficherQty, cleLigne, environ, ingredientsNote, listeCourses, type RecetteCourses } from '../src/lib/courses';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const recettes = new Map<string, RecetteCourses>([
@@ -77,9 +77,11 @@ describe('dictionnaire dans les courses', () => {
     ['b', { id: 'b', name: 'B', ing: parseIngredients('1 oignon, 1 pomme de terre, 1 citron', 1) }],
   ]);
   const { lignes } = listeCourses([{ recette: 'a', personnes: 1 }, { recette: 'b', personnes: 1 }], m);
-  it('synonymes regroupés, grammes et pièces réunis, eau dans le placard', () => {
+  it('synonymes regroupés, grammes jamais convertis (juste « ≈ 2 pièces »), eau dans le placard', () => {
     expect(lignes.find((l) => l.name === 'pomme de terre')?.qty).toBe(3);
-    expect(lignes.filter((l) => l.name.startsWith('oignon'))).toMatchObject([{ qty: 3, unit: 'pièce' }]);
+    expect(lignes.filter((l) => l.name.startsWith('oignon'))).toMatchObject([{ qty: 200, unit: 'g' }, { qty: 1, unit: 'pièce' }]);
+    expect(environ(200, 'g', 'oignon')).toBe('≈ 2 pièces');
+    expect(environ(500, 'g', 'farine')).toBe('');
     expect(lignes.map((l) => l.name)).not.toContain('eau');
     expect(lignes.map((l) => l.name)).toContain('eau de fleur d’oranger');
   });
