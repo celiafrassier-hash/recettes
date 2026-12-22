@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Feuille, LogoType, Pastille } from './Carnet';
 import { ChampIngredients, Personnes } from './Ingredients';
-import { aCompleter, categoriesProposees, couleurDe, deplacerVers, deSaisonDans, oubliesDans, sansNumero, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
+import { aCompleter, categoriesProposees, couleurDe, deplacerVers, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
 import { deSaison } from './lib/aliments';
 import { parseIngredients } from './lib/ingredients';
+import { supabase } from './lib/supabase';
 import { norm } from './lib/texte';
 import { Poignee, useDescendre, usePoignee } from './Poignee';
 
@@ -213,7 +214,13 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
                   <textarea rows={6} value={edEtapes} onChange={(e) => setEdEtapes(e.target.value)} autoFocus /></label>
                 <div className="boutons">
                   <button className="secondaire" onClick={() => setEdEtapes(null)}>Annuler</button>
-                  <button className="principal" onClick={async () => { await modifier({ etapes: edEtapes.trim() }); setEdEtapes(null); }}>Enregistrer</button>
+                  <button className="principal" onClick={async () => {
+                    const effacees = lignesEffacees(r.etapes, edEtapes);
+                    await modifier({ etapes: edEtapes.trim() });
+                    // Gardées comme exemples de blabla ; sans la table (SQL pas encore passé), on ignore l'erreur.
+                    if (effacees.length) void supabase.from('blabla_appris').insert(effacees.map((texte) => ({ texte: texte.slice(0, 500), recette: r.id }))).then(() => {});
+                    setEdEtapes(null);
+                  }}>Enregistrer</button>
                 </div>
               </>
             ) : (

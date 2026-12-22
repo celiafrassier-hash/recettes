@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decouper, legendeDe } from '../src/lib/legende';
+import { decouper, estBlabla, legendeDe } from '../src/lib/legende';
 import { parseLine } from '../src/lib/ingredients';
 
 // Légendes inventées, au même format que de vrais posts Insta.
@@ -63,10 +63,22 @@ describe('decouper', () => {
     expect(r.etapes).toBe('Mélanger les flocons avec le lait et la chia.\nLaisser reposer une nuit au frigo.');
   });
 
-  it('sans aucun titre : toute la légende va dans les étapes', () => {
+  it('sans aucun titre : la légende va dans les étapes, sans le blabla', () => {
     const r = decouper('Mon plat préféré\nFaire revenir les oignons');
     expect(r.ingredients).toEqual([]);
-    expect(r.etapes).toBe('Mon plat préféré\nFaire revenir les oignons');
+    expect(r.etapes).toBe('Faire revenir les oignons');
+  });
+
+  it('blabla retiré, vraies étapes gardées', () => {
+    const blabla = ['Du foie gras vegan pour Noël 🎄', 'Bienvenue dans l’épisode 1 de ma série de recettes pour les fêtes ✨',
+      'Cette année, j’ai testé pour la première fois de faire mon propre foie gras grâce à la recette de @untel !', 'Alors, qui va se lancer cette année ? 🧑‍🎄',
+      'Vous validez cette recette de truffade auvergnate ? ❤️‍🔥', 'Bon appétit !', 'Abonne-toi pour plus de recettes simples ! 💪', 'Je suis TROP FIÈRE du résultat 😍'];
+    const etapes = ['La veille, faites tremper les noix dans un bol d’eau.', 'Faire revenir l’oignon et l’ail.', '1️⃣ Égoutter les sardines.',
+      'Saumon : environ 17 minutes au airfryer à 200ºC.', 'Prépa : 5 min | Cuisson : 15 min', 'CONSERVATION : On emballe, on met au congélateur.',
+      'Pour la sauce :', 'Avec ces quantités, tu fais environ 4 tartines.', 'blend 1/3 cup blueberries with water', 'Servir bien frais.', 'Piquer les morceaux sur des brochettes.', 'Retirer le poulet', '1️⃣ Les gnocchis croustillants',
+      'Option : un peu de stracciatella.', 'C’est prêt ! Je le sers avec du riz', 'Lorsque les gnocchi remontent à la surface, ils sont cuits'];
+    for (const l of blabla) expect(estBlabla(l), l).toBe(true);
+    for (const l of etapes) expect(estBlabla(l), l).toBe(false);
   });
 
   it('« Recette … » avant « Ingrédients » est un titre, pas des étapes', () => {

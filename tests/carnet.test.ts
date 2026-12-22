@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, oubliesDans, sansNumero, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -142,5 +142,13 @@ describe('sansNumero', () => {
     expect(sansNumero('1/2 oignon émincé')).toBe('1/2 oignon émincé');
     expect(sansNumero('200 g de farine')).toBe('200 g de farine');
     expect(sansNumero('2 œufs battus')).toBe('2 œufs battus');
+  });
+});
+
+describe('lignesEffacees', () => {
+  it('garde les lignes effacées, pas celles corrigées', () => {
+    const avant = 'Bienvenue dans mon épisode 1 !\nFaire revenir les oignons dans le beurre\nAjouter la crème';
+    const apres = 'Faire revenir les oignons dans du beurre\nAjouter la crème';
+    expect(lignesEffacees(avant, apres)).toEqual(['Bienvenue dans mon épisode 1 !']);
   });
 });

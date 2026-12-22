@@ -183,3 +183,15 @@ export function sansNumero(etape: string): string {
   return etape.replace(/^\s*(?:[ée]tape\s*)?\d+\s*[/.)\-:–]\s*(?!\d)/i, '');
 }
 
+// Lignes d'étapes effacées à la main (pas juste corrigées) : exemples de blabla pour améliorer le filtre.
+// Corrigée = une ligne gardée partage au moins la moitié de ses mots.
+export function lignesEffacees(avant: string, apres: string): string[] {
+  const mots = (l: string) => new Set(norm(l).split(' ').filter((m) => m.length > 2));
+  const nouvelles = apres.split('\n').map(mots);
+  return avant.split('\n').map((l) => l.trim()).filter(Boolean).filter((l) => {
+    const m = mots(l);
+    if (!m.size) return false;
+    return !nouvelles.some((n) => [...m].filter((x) => n.has(x)).length >= m.size / 2);
+  });
+}
+

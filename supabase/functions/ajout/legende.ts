@@ -57,6 +57,32 @@ const quantite = (l: string) =>
 const ingredientSeul = (l: string) => quantite(l) || (!phrase(l) && l.split(/\s+/).length <= 5 && !!infoAliment(l.split(',')[0]));
 const POUR = /^pour\s+(\d+)\s*(pers|part|portion)/i;
 
+// Blabla de la légende (« Bienvenue dans l'épisode 1 », « Recette de @untel », « Qui va se lancer ? ») :
+// une vraie étape a un verbe de cuisine, une durée, une température ou une quantité. Sans rien de tout ça, la ligne part.
+// « faire » seul ne compte pas (« j'ai testé de faire mon propre… »), « faire revenir » compte grâce à « revenir ».
+// Débuts de mots choisis pour ne pas attraper un nom : « dore » (pas dorade), « poivre » (pas poivron), pas « pour » (anglais).
+const VERBES = ('ajout add assaison arros badigeon bake batt blanch blend bouill brul caramelis chauff cisel '
+  + 'combin cook coup couvr decoup deglac demoul depos dispos dore dress ecras effeuill egoutt emball emiett emince enfourn enrob etal '
+  + 'farc fige filtr fond forme fouett frir garn glis gratin grill hach heat incorpor infus lav laiss marin melang '
+  + 'met mett mix mijot monte napp parsem pele petr plac plie poel poivre poivrez pose preche press rape rajout refroid remu '
+  + 'repos reserv revenir rissol roul roti salez saler saupoudr saut serv shake stir strain tamis torref tranch tremp '
+  + 'verse whisk cuir cuis cuit piqu retir repet realis termin sers desoss enlev pass malax remett repart effiloch accompagn '
+  + 'decor demarr depos detach dilu disso etir fair-revenir ferm fris-revenir gonfl imbib laqu lisse mouill ouvr plong prepar presse '
+  + 'ranger recouvr reduir remplir remplis retourn rinc secou separ sort tartin touill vid').split(' ');
+const DUREE = /\d\s*(min|h\b|heure|sec|s\b|°|ºc|degr)|\b(four|airfryer|micro-?ondes|frigo|congel)/i;
+const QUANTITE_ETAPE = /\d+\s*(g|kg|ml|cl|l|càs|càc|cas|cac|c\.)\b/i;
+export function estBlabla(ligne: string): boolean {
+  const t = ligne.trim();
+  if (!t) return true;
+  if (/:$/.test(t)) return false; // sous-titre (« Pour la sauce : »)
+  if (/^(\d+\s*[.)/-]?|\d\uFE0F?\u20E3)\s*\S/.test(t) && t.length < 40) return false; // titre de partie (« 1️⃣ Les gnocchis »)
+  if (/^(option|astuce|conseil|variante|info)\b/i.test(t)) return false;
+  if (DUREE.test(t) || QUANTITE_ETAPE.test(t)) return false;
+  if (/quantit|portions?\b|personnes\b|\bparts\b/i.test(t)) return false; // « Avec ces quantités, tu fais 4 tartines »
+  const mots = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/);
+  return !mots.some((m) => m.length >= 3 && VERBES.some((v) => m.startsWith(v)));
+}
+
 export type Decoupe = { ingredients: Ingredient[]; etapes: string; portions: number };
 
 export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
@@ -116,5 +142,6 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
   const texteIng = ing
     .map((l) => (/^[^:\d]{1,40}:\s*\S/.test(l) ? apresTitre(l) : l).replace(/@[\w.]+/g, '').replace(/\s+([,;])/g, '$1').trim())
     .join('\n');
-  return { ingredients: parseIngredients(texteIng, portions), etapes: (etapes.length ? etapes : intro).join('\n'), portions };
+  const vraies = (etapes.length ? etapes : intro).filter((l) => !estBlabla(l));
+  return { ingredients: parseIngredients(texteIng, portions), etapes: vraies.join('\n'), portions };
 }
