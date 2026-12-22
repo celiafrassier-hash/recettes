@@ -3,7 +3,7 @@
 // Insta donne la légende et la couverture au robot de partage de Facebook (testé le 2026-11-04 depuis Supabase).
 // Si Insta bloque un jour, rien ne casse : la recette garde son lien et ses mots-clés.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.3';
-import { decouper, decoderHtml, legendeDe, type Decoupe } from './legende.ts';
+import { couvertureEmbed, decouper, decoderHtml, legendeDe, type Decoupe } from './legende.ts';
 import { lireFicheWeb } from './web.ts';
 import { cleLien } from './liens.ts';
 
@@ -18,7 +18,19 @@ export async function lireInsta(lien: string): Promise<{ legende: string; image:
     const desc = meta(html, /<meta name="description" content="([^"]*)"/);
     const image = meta(html, /<meta property="og:image" content="([^"]*)"/);
     if (!desc && !image) return null;
-    return { legende: desc ? legendeDe(desc) : '', image: image && decoderHtml(image) };
+    return { legende: desc ? legendeDe(desc) : '', image: (await couvertureInsta(lien)) ?? (image && decoderHtml(image)) };
+  } catch {
+    return null;
+  }
+}
+
+// Couverture propre (sans bouton play) depuis la page « intégrer » du post ; null si Insta change de page.
+async function couvertureInsta(lien: string): Promise<string | null> {
+  const code = cleLien(lien)?.slice('instagram:'.length);
+  if (!code) return null;
+  try {
+    const r = await fetch(`https://www.instagram.com/p/${code}/embed/`, { headers: { 'user-agent': ROBOT }, signal: AbortSignal.timeout(8000) });
+    return r.ok ? couvertureEmbed(await r.text()) : null;
   } catch {
     return null;
   }

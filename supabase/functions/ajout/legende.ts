@@ -25,6 +25,17 @@ export function legendeDe(description: string): string {
 }
 
 // « Ingrédients », aussi « Les ingrédients pour 4 personnes : ».
+// Page « intégrer » d'un post Insta : la couverture sans le bouton play incrusté (l'og:image l'a).
+// On prend la version ~1080 px non recadrée du srcset, sinon l'image principale.
+export function couvertureEmbed(html: string): string | null {
+  const balise = html.match(/<img[^>]*class="EmbeddedMediaImage"[^>]*>/)?.[0];
+  if (!balise) return null;
+  const srcset = decoderHtml(balise.match(/srcset="([^"]*)"/)?.[1] ?? '').split(',').map((s) => s.trim().split(/\s+/));
+  const grande = srcset.find(([u, w]) => w === '1080w' && !/[?&]stp=c\d/.test(u))?.[0];
+  const src = balise.match(/\ssrc="([^"]*)"/)?.[1];
+  return grande ?? (src ? decoderHtml(src) : null);
+}
+
 const TITRE_ING = /^((les|mes)\s+)?ingr[ée]dients?\b/i;
 // Avec un article, seulement la ligne entière (« La préparation : »), pas « La recette parfaite pour cet hiver ».
 const TITRE_ETAPES = /^(recette|pr[ée]paration|[ée]tapes?|instructions?|m[ée]thode|cuisson|r[ée]alisation)\b|^(la|les|ma)\s+(recette|pr[ée]paration|[ée]tapes?)\s*:?\s*$/i;

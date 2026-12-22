@@ -159,3 +159,13 @@ Mélanger le tout.`);
     expect(r.etapes).toBe('Mélanger le tout.');
   });
 });
+
+describe('couvertureEmbed', () => {
+  it('prend la version 1080 px non recadrée, sinon l’image principale', async () => {
+    const { couvertureEmbed } = await import('../src/lib/legende');
+    const img = `<img class="EmbeddedMediaImage" alt="x" src="https://cdn/a.jpg?stp=dst-jpg_e15&amp;oh=1" srcset="https://cdn/a.jpg?stp=dst-jpg_e15&amp;oh=1 1320w,https://cdn/a.jpg?stp=dst-jpg_e35_p1080x1080&amp;oh=2 1080w,https://cdn/a.jpg?stp=c0.513.1320.1320a_dst-jpg_s1080x1080&amp;oh=3 1080w" />`;
+    expect(couvertureEmbed(`<div>${img}</div>`)).toBe('https://cdn/a.jpg?stp=dst-jpg_e35_p1080x1080&oh=2');
+    expect(couvertureEmbed('<img class="EmbeddedMediaImage" src="https://cdn/b.jpg?x=1&amp;y=2">')).toBe('https://cdn/b.jpg?x=1&y=2');
+    expect(couvertureEmbed('<html>rien</html>')).toBeNull();
+  });
+});
