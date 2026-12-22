@@ -174,7 +174,7 @@ describe('couvertureEmbed', () => {
 describe('ingrédients : jus et consignes', () => {
   it('jus d’un demi citron → 1/2 citron ; « dilué dans » retiré', () => {
     expect(parseLine("Le jus d'un demi citron")).toEqual({ name: 'citron', qty: 0.5, unit: 'pièce' });
-    expect(parseLine('2 oz maple syrup')).toEqual({ name: 'maple syrup', qty: 6, unit: 'cl' });
+    expect(parseLine('2 oz maple syrup')).toEqual({ name: "sirop d'érable", qty: 6, unit: 'cl' });
     expect(parseLine('le jus de 1 citron vert')).toEqual({ name: 'citron vert', qty: 1, unit: 'pièce' });
     expect(parseLine("1 cube bouillon de poulet dilué dans 400ml d'eau")).toEqual({ name: 'cube bouillon de poulet', qty: 1, unit: 'pièce' });
   });

@@ -11,24 +11,347 @@ export const RAYONS: Record<Rayon, string> = {
   autre: 'Autre',
 };
 
-export type InfoAliment = { rayon: Rayon; compte: boolean };
+// Ce que Popote sait d'un aliment. `nom` : le bon nom (synonymes regroupés sous lui) ; `poids` : g d'une pièce, 0 si
+// l'aliment ne se compte pas ; `basique` : on en a toujours (sel…), jamais dans les courses ; `ordre` : place dans le magasin.
+export type InfoAliment = { nom: string; rayon: Rayon; compte: boolean; poids: number; basique: boolean; ordre: number };
 
-// [noms séparés par |, rayon, se compte à la pièce ?]
-// shortcut: ~110 aliments courants ; en ajouter quand un aliment fréquent tombe dans « Autre ».
-const TABLE: [string, Rayon, boolean][] = [
-  ['tomate|tomate cerise|oignon|oignon rouge|echalote|ail|gousse d ail|citron|citron vert|orange|pomme|poire|banane|avocat|concombre|courgette|aubergine|poivron|carotte|poireau|navet|radis|betterave|patate douce|butternut|potiron|potimarron|chou|chou fleur|brocoli|fenouil|artichaut|mangue|ananas|kiwi|clementine|pamplemousse|piment', 'fl', true],
-  ['pomme de terre|patate|epinard|salade|laitue|roquette|mache|champignon|haricot vert|petit poi|persil|coriandre|basilic|menthe|ciboulette|aneth|thym|romarin|gingembre|fraise|framboise|myrtille|raisin|cerise|pousse d epinard|chou rouge|celeri', 'fl', false],
-  ['oeuf', 'cr', true],
-  ['lait|creme|creme fraiche|creme liquide|beurre|yaourt|yaourt grec|fromage|fromage rape|gruyere|emmental|comte|parmesan|mozzarella|burrata|ricotta|feta|chevre|mascarpone|cheddar|fromage blanc|skyr|lait de coco', 'cr', false],
-  ['steak|steak hache|escalope', 'po', true],
-  ['poulet|blanc de poulet|cuisse de poulet|dinde|boeuf|viande hachee|porc|veau|agneau|saucisse|chorizo|merguez|jambon|jambon cru|lardon|bacon|saumon|thon|cabillaud|colin|crevette|moule|calamar|poisson|sardine|truite', 'po', false],
-  ['pate|spaghetti|tagliatelle|penne|riz|riz basmati|semoule|quinoa|boulgour|lentille|pois chiche|haricot rouge|farine|sucre|sucre roux|sel|poivre|huile|huile d olive|vinaigre|vinaigre balsamique|moutarde|ketchup|mayonnaise|sauce soja|sauce tomate|concentre de tomate|coulis de tomate|tomate concassee|bouillon|cube de bouillon|curry|pate de curry|paprika|cumin|curcuma|cannelle|levure|chocolat|chocolat noir|cacao|miel|confiture|amande|noix|noisette|cacahuete|graine de sesame|chapelure|pain|baguette|pain de mie|tortilla|wrap|galette|pate feuilletee|pate brisee|ravioli|raviole|gnocchi|nouille|vermicelle|sirop d erable|vanille|maizena|levure chimique|lait d amande|olive|capre|cornichon', 'ep', false],
-  ['petits poi surgele|epinard surgele|frite', 'su', false],
-];
+// Dictionnaire, dans l'ordre des allées. Une ligne : « bon nom|synonymes / noms anglais / poids d'une pièce en g ».
+// Le poids manque = ne se compte pas. « b » en 4e : basique.
+// shortcut: ~400 aliments courants écrits à la main ; en ajouter quand un aliment fréquent tombe dans « Autre ».
+const DICO: Record<Exclude<Rayon, 'autre'>, string> = {
+  fl: `
+pomme de terre|patate|pdt|pomme de terre grenaille|grenaille/potato|potatoes/150
+patate douce/sweet potato/300
+carotte/carrot/100
+oignon|oignon jaune|oignon blanc/onion|yellow onion|white onion/100
+oignon rouge/red onion/100
+échalote/shallot/30
+ail|gousse d'ail|gousses d'ail/garlic|garlic clove/5
+oignon nouveau|cébette/spring onion|green onion|scallion/20
+poireau/leek/200
+céleri|céleri branche/celery/40
+céleri-rave/celeriac/600
+navet/turnip/150
+radis/radish/10
+betterave/beetroot|beet/150
+panais/parsnip/150
+topinambour/jerusalem artichoke/50
+courgette/zucchini|courgette/200
+aubergine/eggplant|aubergine/300
+poivron/bell pepper/150
+poivron rouge/red pepper|red bell pepper/150
+poivron vert/green pepper|green bell pepper/150
+poivron jaune/yellow pepper|yellow bell pepper/150
+piment|piment rouge|piment oiseau/chili|chilli|red chili|chili pepper/10
+tomate/tomato/120
+tomate cerise/cherry tomato|cherry tomatoes/15
+concombre/cucumber/300
+avocat/avocado/200
+brocoli/broccoli
+chou-fleur|chou fleur/cauliflower/800
+chou|chou blanc|chou vert/cabbage/1000
+chou rouge/red cabbage/1000
+chou kale|kale/kale
+chou chinois|pak choï|bok choy/bok choy|pak choi/250
+choux de Bruxelles/brussels sprouts
+fenouil/fennel/250
+artichaut/artichoke/300
+asperge/asparagus
+haricot vert/green bean|green beans
+petit pois/peas|green peas
+fève/broad bean|fava bean
+maïs/corn|sweet corn
+butternut|courge butternut/butternut squash|butternut/1000
+potimarron/red kuri squash|kuri squash/1000
+potiron|citrouille/pumpkin/2000
+courge/squash
+champignon|champignon de Paris|champignons de Paris|champignon brun|champignons bruns/mushroom|button mushroom|mushrooms
+champignon shiitake|shiitake/shiitake
+pousse de soja|pousses de soja|germe de soja/bean sprouts
+épinard|pousse d'épinard|pousses d'épinards/spinach|baby spinach
+salade|laitue|salade verte/lettuce|salad
+roquette/rocket|arugula
+mâche/lamb's lettuce
+endive/endive|chicory/120
+cresson/watercress
+persil|persil plat/parsley|flat-leaf parsley
+coriandre/coriander|cilantro
+basilic/basil
+menthe/mint
+ciboulette/chives
+aneth/dill
+thym/thyme
+romarin/rosemary
+laurier|feuille de laurier/bay leaf|bay leaves
+estragon/tarragon
+sauge/sage
+citronnelle/lemongrass
+gingembre|gingembre frais/ginger|fresh ginger
+citron|citron jaune/lemon/100
+citron vert/lime/70
+orange/orange/200
+pamplemousse/grapefruit/350
+clémentine|mandarine/clementine|mandarin|tangerine/70
+pomme/apple/150
+poire/pear/170
+banane/banana/120
+kiwi/kiwi/80
+mangue/mango/300
+ananas/pineapple/1500
+pêche/peach/150
+nectarine/nectarine/150
+abricot/apricot/45
+prune/plum/50
+cerise/cherry|cherries
+raisin/grape|grapes
+fraise/strawberry|strawberries
+framboise/raspberry|raspberries
+myrtille/blueberry|blueberries
+mûre/blackberry|blackberries
+melon/melon/1000
+pastèque/watermelon/3000
+figue/fig/50
+grenade/pomegranate/300
+fruit de la passion/passion fruit/40
+datte/date|dates/10
+noix de coco/coconut/500
+`,
+  cr: `
+œuf|œuf entier/egg|eggs|large egg/55
+jaune d'œuf/egg yolk/20
+blanc d'œuf/egg white/35
+lait/milk
+lait demi-écrémé/semi-skimmed milk
+lait entier/whole milk
+lait végétal|lait d'avoine|lait de soja/oat milk|soy milk|plant milk
+beurre|beurre doux/butter|unsalted butter
+beurre demi-sel/salted butter
+crème fraîche|crème épaisse/sour cream|crème fraîche
+crème liquide|crème entière|crème fleurette|crème liquide entière/heavy cream|double cream|whipping cream
+crème/cream
+yaourt|yaourt nature/yogurt|yoghurt|plain yogurt
+yaourt grec/greek yogurt
+fromage blanc/quark
+skyr/skyr
+petit-suisse/petit suisse
+fromage/cheese
+fromage râpé|emmental râpé/grated cheese|shredded cheese
+emmental/emmental
+gruyère/gruyere
+comté/comte
+parmesan|parmigiano/parmesan|parmigiano reggiano
+pecorino/pecorino
+mozzarella/mozzarella
+burrata/burrata/125
+ricotta/ricotta
+mascarpone/mascarpone
+feta/feta
+chèvre|fromage de chèvre|bûche de chèvre/goat cheese|goat's cheese
+cheddar/cheddar
+raclette|fromage à raclette/raclette cheese
+reblochon/reblochon/450
+camembert/camembert/250
+brie/brie
+roquefort|bleu/blue cheese|roquefort
+saint-agur/saint agur
+boursin/boursin/150
+fromage frais|cream cheese|philadelphia/cream cheese
+halloumi/halloumi
+tofu/tofu
+pâte feuilletée/puff pastry/230
+pâte brisée/shortcrust pastry/230
+pâte sablée/sweet pastry/250
+pâte à pizza/pizza dough/400
+gnocchi|gnocchis/gnocchi
+ravioles|raviole/ravioles
+ravioli/ravioli
+tortellini|tortellinis/tortellini
+pâtes fraîches/fresh pasta
+`,
+  po: `
+poulet/chicken
+blanc de poulet|blancs de poulet|filet de poulet|escalope de poulet/chicken breast|chicken breasts|chicken fillet
+aiguillette de poulet/chicken tenders
+cuisse de poulet|haut de cuisse|pilon de poulet/chicken thigh|chicken thighs|drumstick|chicken legs
+poulet entier/whole chicken/1500
+dinde/turkey
+escalope de dinde/turkey breast
+canard/duck
+magret de canard/duck breast/350
+bœuf/beef
+steak/steak/150
+steak haché/beef patty/125
+viande hachée|bœuf haché|viande hachée de bœuf/minced beef|ground beef|mince
+veau/veal
+agneau/lamb
+porc/pork
+filet mignon/pork tenderloin|pork loin
+lardons|lardon/bacon lardons|lardons
+bacon/bacon
+jambon|jambon blanc/ham/40
+jambon cru|prosciutto/prosciutto|cured ham
+chorizo/chorizo
+saucisse/sausage|sausages/100
+merguez/merguez/60
+saumon|pavé de saumon|filet de saumon/salmon|salmon fillet/150
+saumon fumé/smoked salmon
+thon/tuna
+cabillaud|dos de cabillaud/cod/150
+colin|lieu|lieu noir/pollock|hake/150
+merlu/hake/150
+truite/trout
+dorade|daurade/sea bream/400
+bar|loup/sea bass/400
+sardine/sardine|sardines
+maquereau/mackerel
+crevette|crevettes/shrimp|prawn|prawns
+moule|moules/mussels
+noix de Saint-Jacques|saint-jacques/scallops
+calamar|encornet/squid|calamari
+poisson|poisson blanc/fish|white fish
+`,
+  ep: `
+pâtes|pâte/pasta
+spaghetti|spaghettis/spaghetti
+tagliatelle|tagliatelles/tagliatelle
+penne/penne
+fusilli/fusilli
+coquillettes/macaroni
+lasagne|lasagnes/lasagna|lasagne
+orzo|orzos|pâtes orzo/orzo
+nouilles/noodles
+nouilles de riz|vermicelles de riz/rice noodles|rice vermicelli
+nouilles udon|udon/udon
+ramen|nouilles ramen/ramen noodles
+riz/rice
+riz basmati/basmati rice
+riz thaï/jasmine rice
+riz rond/short grain rice
+riz à risotto|riz arborio/arborio rice|risotto rice
+semoule/couscous|semolina
+quinoa/quinoa
+boulgour/bulgur
+lentilles|lentille/lentils
+lentilles corail/red lentils
+pois chiche|pois chiches/chickpeas|chickpea
+haricot rouge|haricots rouges/kidney beans
+haricot blanc|haricots blancs/white beans|cannellini beans
+flocons d'avoine/oats|rolled oats|oat flakes
+farine|farine de blé/flour|all-purpose flour|plain flour
+maïzena|fécule de maïs/cornstarch|cornflour
+sucre|sucre en poudre|sucre blanc/sugar|white sugar|caster sugar
+sucre roux|cassonade/brown sugar
+sucre glace/icing sugar|powdered sugar
+sucre vanillé/vanilla sugar
+levure chimique/baking powder
+levure boulangère/yeast|dry yeast
+bicarbonate/baking soda
+miel/honey
+sirop d'érable/maple syrup
+sirop d'agave/agave syrup
+confiture/jam
+pâte à tartiner/chocolate spread
+chocolat|chocolat noir|chocolat pâtissier/chocolate|dark chocolate
+chocolat au lait/milk chocolate
+chocolat blanc/white chocolate
+pépites de chocolat/chocolate chips
+cacao|cacao en poudre/cocoa|cocoa powder
+vanille|extrait de vanille|gousse de vanille/vanilla|vanilla extract
+amande|amandes|poudre d'amande/almond|almonds|almond flour|ground almonds
+noisette|noisettes/hazelnut|hazelnuts
+noix/walnut|walnuts
+noix de cajou/cashew|cashews
+cacahuète|cacahuètes/peanut|peanuts
+beurre de cacahuète/peanut butter
+pistache|pistaches/pistachio|pistachios
+graines de sésame|sésame/sesame seeds|sesame
+graines de chia/chia seeds
+pignons de pin/pine nuts
+raisins secs/raisins
+spéculoos|speculoos/speculoos|biscoff
+biscuit|biscuits/biscuits|cookies
+pain/bread
+baguette/baguette/250
+pain de mie/sandwich bread|white bread
+pain burger/burger bun|burger buns/60
+pita|pain pita/pita|pita bread/60
+tortilla|wrap|wraps/tortilla|wrap/40
+galette de riz|feuilles de riz/rice paper
+chapelure/breadcrumbs|panko
+huile|huile neutre|huile de tournesol|huile végétale/oil|vegetable oil|sunflower oil/b
+huile d'olive/olive oil|extra virgin olive oil/b
+huile de sésame/sesame oil
+vinaigre|vinaigre de vin/vinegar|wine vinegar
+vinaigre balsamique/balsamic vinegar
+vinaigre de riz/rice vinegar
+sel|sel fin|gros sel|fleur de sel/salt|sea salt/b
+poivre|poivre noir/pepper|black pepper/b
+eau|eau chaude|eau froide/water|hot water/b
+eau pétillante/sparkling water|soda water
+eau de fleur d'oranger/orange blossom water
+glaçons/ice|ice cubes/b
+moutarde|moutarde de Dijon/mustard|dijon mustard
+moutarde à l'ancienne/wholegrain mustard
+ketchup/ketchup
+mayonnaise/mayonnaise|mayo
+sauce soja|sauce soja salée/soy sauce|soya sauce
+sauce soja sucrée/sweet soy sauce|kecap manis
+sauce huître/oyster sauce
+nuoc-mâm|nuoc mam|sauce poisson/fish sauce
+sauce sriracha|sriracha/sriracha
+mirin/mirin
+pâte de curry/curry paste|red curry paste|green curry paste
+lait de coco/coconut milk
+crème de coco/coconut cream
+sauce tomate|coulis de tomate|passata/tomato sauce|passata
+concentré de tomate/tomato paste|tomato puree
+tomates concassées|tomates pelées/canned tomatoes|chopped tomatoes|diced tomatoes
+pesto/pesto
+tahini|tahin/tahini
+bouillon|cube de bouillon|bouillon cube|cube bouillon|bouillon de volaille|bouillon de légumes|cube de bouillon de poulet|cube bouillon de poulet|cube de bouillon de volaille/stock|broth|chicken stock|vegetable stock|stock cube/10
+vin blanc/white wine
+vin rouge/red wine
+olive|olives/olive|olives
+câpre|câpres/capers
+cornichon|cornichons/gherkins|pickles
+curry|curry en poudre/curry powder
+paprika|paprika fumé/paprika|smoked paprika
+cumin/cumin
+curcuma/turmeric
+cannelle/cinnamon
+muscade/nutmeg
+piment d'Espelette/espelette pepper
+piment en poudre|chili en poudre/chili powder|chilli flakes
+herbes de Provence/herbes de provence
+origan/oregano
+ras el hanout/ras el hanout
+gingembre en poudre/ground ginger
+cinq-épices/five spice
+épices/spices
+`,
+  su: `
+petits pois surgelés/frozen peas
+épinards surgelés/frozen spinach
+frites/fries|french fries
+glace/ice cream
+`,
+};
 
 const INDEX = new Map<string, InfoAliment>();
-for (const [noms, rayon, compte] of TABLE) {
-  for (const n of noms.split('|')) INDEX.set(norm(n), { rayon, compte });
+const ANGLAIS = new Map<string, string>(); // nom anglais (norm) → bon nom français
+let ordre = 0;
+for (const [rayon, lignes] of Object.entries(DICO) as [Rayon, string][]) {
+  for (const ligne of lignes.trim().split('\n')) {
+    const [noms, en = '', p = '', b = ''] = ligne.split('/');
+    const tous = noms.split('|');
+    const poids = Number(p) || 0;
+    const info: InfoAliment = { nom: tous[0], rayon, compte: poids > 0, poids, basique: b === 'b' || p === 'b', ordre: ordre++ };
+    for (const n of tous) if (!INDEX.has(norm(n))) INDEX.set(norm(n), info);
+    for (const n of en.split('|').filter(Boolean)) {
+      if (!ANGLAIS.has(norm(n))) ANGLAIS.set(norm(n), tous[0]);
+      if (!INDEX.has(norm(n))) INDEX.set(norm(n), info);
+    }
+  }
 }
 
 // Cherche l'aliment exact, puis le plus long nom connu contenu dans le texte (« 2 blancs de poulet fermier » → poulet).
@@ -45,4 +368,67 @@ export function infoAliment(nom: string): InfoAliment | undefined {
 
 export function rayonDe(nom: string): Rayon {
   return infoAliment(nom)?.rayon ?? 'autre';
+}
+
+// Nom tout entier connu (« oignons jaunes », « Patate ») → le bon nom (« oignon », « pomme de terre ») ; sinon rien.
+export function nomExact(nom: string): string | undefined {
+  return INDEX.get(norm(nom))?.nom;
+}
+
+// Mots anglais qui entourent l'aliment sans le changer (« 2 large ripe avocados »).
+const REMPLISSAGE = /\b(fresh|freshly|chopped|finely|roughly|minced|diced|sliced|grated|shredded|crushed|ground|large|small|medium|ripe|whole|handful|of|a|some|optional|to taste|for serving|for garnish|peeled|cooked|raw|dried|frozen|canned|boneless|skinless|extra)\b/gi;
+// « maple syrup » → « sirop d'érable », « fresh lime juice » → « jus de citron vert ». Rien si ce n'est pas de l'anglais connu.
+export function traduire(nom: string): string | undefined {
+  const sans = nom.replace(/\(.*?\)/g, '').replace(REMPLISSAGE, ' ').replace(/\s+/g, ' ').trim();
+  if (!sans) return undefined;
+  const direct = ANGLAIS.get(norm(sans));
+  if (direct) return norm(direct) === norm(sans) ? undefined : direct; // « mozzarella » : même mot, rien à traduire
+  const jus = sans.match(/^(.+?)\s+juice$/i);
+  const fruit = jus && ANGLAIS.get(norm(jus[1]));
+  if (fruit) return `jus de ${fruit}`;
+  const zeste = sans.match(/^(.+?)\s+(zest|peel)$/i);
+  const agrume = zeste && ANGLAIS.get(norm(zeste[1]));
+  return agrume ? `zeste de ${agrume}` : undefined;
+}
+
+// Accents : chaque mot français du dictionnaire, plus le vocabulaire de cuisine, donne sa bonne orthographe.
+// Un mot sans accent qui peut s'écrire de deux façons (pate : pâte ou pâté) n'est pas corrigé.
+const VOCABULAIRE = `haché hachée hachés hachées émincé émincée émincés émincées râpé râpée râpés râpées pelé pelée pelées
+coupé coupée coupés coupées égoutté égouttée égouttés égouttées fondu fondue fondus fondues ramolli ramollie mixé mixée
+cuit cuite cuits cuites séché séchée séchés séchées fumé fumée fumés fumées salé salée salés salées sucré sucrée sucrés sucrées
+écrémé écrémée concassé concassée concassées pressé pressée frais fraîche fraîches entier entière entières mûr mûre mûres
+gratiné gratinée poêlé poêlée rôti rôtie caramélisé caramélisée caramélisés caramélisées glacé glacée dénoyauté dénoyautées
+épépiné épépinées zeste zestes émietté émiettée décortiqué décortiquées pâte pâtes légume légumes épice épices purée
+crème crèmes côte côtes côtelette côtelettes filet filets tranche tranches gousse gousses pincée pincées cuillère cuillères
+café thé bière cidre rhum kirsch fécule levure râpé pâtissier pâtissière végétal végétale végétaux éclats noisettes
+émulsion vinaigrette béchamel pâton génoise crêpe crêpes gaufre gaufres brioche brioché feuilleté feuilletée brisée sablée
+noix crème entière demi-écrémé sec sèche sèches tiède tièdes vanille fraîchement épaisse liquide prêt prête étoilé rôties grillé grillée grillés grillées`;
+const ACCENTS = new Map<string, string | null>();
+const sansAccent = (w: string) => w.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const mots = [...Object.values(DICO).join(' ').split(/[^\p{L}œ'-]+/u), ...VOCABULAIRE.split(/\s+/)];
+for (const w of ['mais', 'the']) ACCENTS.set(w, null); // « mais », « the » (anglais) : ne pas en faire maïs, thé
+const sansRien = new Set<string>(); // mots qui s'écrivent déjà sans accent (« vanille » : pas « vanillé »)
+for (const w of mots) {
+  const m = w.toLowerCase();
+  for (const f of [m, m + 's']) {
+    const cle = sansAccent(f);
+    if (cle === f) sansRien.add(f);
+    else if (ACCENTS.has(cle) && ACCENTS.get(cle) !== f) ACCENTS.set(cle, null);
+    else ACCENTS.set(cle, f);
+  }
+}
+for (const w of sansRien) if (ACCENTS.has(w)) ACCENTS.set(w, null);
+// Le mot sans accents, s'il n'a qu'une bonne orthographe connue (« echalote » → « échalote »).
+export function accentue(mot: string): string | undefined {
+  return ACCENTS.get(sansAccent(mot)) ?? undefined;
+}
+
+// Pour les courses : le bon nom d'un synonyme connu, sinon le nom tel quel avec une minuscule en tête
+// (« Le jus… » → « le jus… »), sauf un nom propre (Boursin, Saint-Agur) qu'on ne connaît pas.
+export function nomPropre(nom: string): string {
+  const exact = nomExact(nom);
+  if (exact && norm(exact) !== norm(nom)) return exact; // vrai synonyme (« patates » → « pomme de terre ») ; sinon on garde « crevettes »
+  const premier = nom.split(/[\s'’]/)[0];
+  const commun = /^(le|la|les|l|du|de|des|un|une)$/i.test(premier) || INDEX.has(norm(premier)) || ACCENTS.has(sansAccent(premier));
+  return commun && premier.slice(1) === premier.slice(1).toLowerCase() ? nom[0].toLowerCase() + nom.slice(1) : nom;
 }

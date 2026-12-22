@@ -67,7 +67,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   // Mêmes couleurs que dans le menu de la semaine.
   const teintes = couleursSemaine([...cases].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
   const libres = cases.filter((c) => c.plaisir && c.nom).sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir'));
-  const parRayon = (Object.keys(RAYONS) as Rayon[]).map((ry) => ({ ry, lignes: lignes.filter((l) => l.rayon === ry).sort((a, b) => Number(a.coche) - Number(b.coche) || a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.lignes.length);
+  const parRayon = (Object.keys(RAYONS) as Rayon[]).map((ry) => ({ ry, lignes: lignes.filter((l) => l.rayon === ry).sort((a, b) => Number(a.coche) - Number(b.coche) || a.ordre - b.ordre || a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.lignes.length);
 
   // Glisser un article dans un autre rayon : Popote retient ce rayon pour cet aliment.
   const ordre = parRayon.flatMap((g) => g.lignes);

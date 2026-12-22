@@ -47,7 +47,7 @@ describe('liste de courses', () => {
   it('article ajouté à la main : gardé, corrigeable, retirable', () => {
     const aj = { [cleLigne('pain', 'pièce')]: { ajoute: true, nom: 'pain', unite: 'pièce', qty: 2 } };
     const { lignes } = listeCourses([], recettes, aj);
-    expect(lignes).toEqual([{ cle: cleLigne('pain', 'pièce'), name: 'pain', qty: 2, unit: 'pièce', rayon: 'ep', coche: false }]);
+    expect(lignes).toMatchObject([{ cle: cleLigne('pain', 'pièce'), name: 'pain', qty: 2, unit: 'pièce', rayon: 'ep', coche: false }]);
     expect(listeCourses([], recettes, { [cleLigne('pain', 'pièce')]: { ...aj[cleLigne('pain', 'pièce')], retire: true } }).lignes).toHaveLength(0);
   });
   it('affichage : kg, l, arrondi des pièces', () => {
@@ -68,5 +68,23 @@ describe('note du repas', () => {
     const oignons = (s?: string) => listeCourses(cases, recettes, {}, s).lignes.find((l) => l.name.startsWith('oignon'))!.qty;
     expect(oignons()).toBe(5);
     expect(oignons('gratin')).toBe(5);
+  });
+});
+
+describe('dictionnaire dans les courses', () => {
+  const m = new Map<string, RecetteCourses>([
+    ['a', { id: 'a', name: 'A', ing: parseIngredients('200 g oignon, 2 patates, eau, eau de fleur d’oranger', 1) }],
+    ['b', { id: 'b', name: 'B', ing: parseIngredients('1 oignon, 1 pomme de terre, 1 citron', 1) }],
+  ]);
+  const { lignes } = listeCourses([{ recette: 'a', personnes: 1 }, { recette: 'b', personnes: 1 }], m);
+  it('synonymes regroupés, grammes et pièces réunis, eau dans le placard', () => {
+    expect(lignes.find((l) => l.name === 'pomme de terre')?.qty).toBe(3);
+    expect(lignes.filter((l) => l.name.startsWith('oignon'))).toMatchObject([{ qty: 3, unit: 'pièce' }]);
+    expect(lignes.map((l) => l.name)).not.toContain('eau');
+    expect(lignes.map((l) => l.name)).toContain('eau de fleur d’oranger');
+  });
+  it('ordre du magasin : pommes de terre avant oignon avant citron', () => {
+    const o = (n: string) => lignes.find((l) => l.name.startsWith(n))!.ordre;
+    expect(o('pomme de terre') < o('oignon') && o('oignon') < o('citron')).toBe(true);
   });
 });

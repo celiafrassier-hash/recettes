@@ -38,8 +38,28 @@ describe('découpage des ingrédients', () => {
     expect(parseIngredients('400 g crevettes', 4)[0].qty).toBe(100);
   });
   it('alerte orange : nombre sans unité sur un aliment qui ne se compte pas', () => {
-    expect(aVerifier(parseLine('1,5 patates')!)).toBe(true);
+    expect(aVerifier(parseLine('1,5 farine')!)).toBe(true);
     expect(aVerifier(parseLine('2 œufs')!)).toBe(false);
     expect(aVerifier(parseLine('1,5 kg patates')!)).toBe(false);
+  });
+});
+
+describe('dictionnaire à l’import', () => {
+  it('traduit l’anglais, garde le français', () => {
+    expect(parseLine('2 tbsp maple syrup')).toEqual({ name: "sirop d'érable", qty: 2, unit: 'càs' });
+    expect(parseLine('1 cup of flour')).toEqual({ name: 'farine', qty: 24, unit: 'cl' });
+    expect(parseLine('juice of 1 lime')?.name).toBe('juice of 1 lime'); // forme non reconnue : laissée telle quelle
+    expect(parseLine('1 oz fresh lime juice')?.name).toBe('jus de citron vert');
+    expect(parseLine('2 large ripe avocados')).toEqual({ name: 'avocat', qty: 2, unit: 'pièce' });
+    expect(parseLine('125 g mozzarella')?.name).toBe('mozzarella');
+  });
+  it('accents du dictionnaire, sans abîmer les mots déjà justes', () => {
+    expect(parseLine('1 sachet de sucre vanille')?.name).toBe('sucre vanille');
+    expect(parseLine('200 g de champignons emincés')?.name).toBe('champignons émincés');
+    expect(parseLine('1 peche')?.name).toBe('pêche');
+  });
+  it('quantité bizarre en orange', () => {
+    expect(aVerifier(parseLine('500 càs sel')!)).toBe(true);
+    expect(aVerifier(parseLine('1 càc sel')!)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { infoAliment } from './aliments.ts';
+import { accentue, infoAliment, traduire } from './aliments.ts';
 
 // Quantité ramenée à 1 personne, dans une unité de base (g, cl, càs, càc, pièce…). qty 0 = « sel » sans quantité.
 export type Ingredient = { name: string; qty: number; unit: string };
@@ -10,6 +10,9 @@ const UNITS: Record<string, [string, number]> = {
   'c. à café': ['càc', 1], 'c à café': ['càc', 1], 'cuillère à café': ['càc', 1], 'cuillere a cafe': ['càc', 1], càc: ['càc', 1], cac: ['càc', 1], cc: ['càc', 1], 'cuillères à café': ['càc', 1], 'c à c': ['càc', 1], 'c. à c.': ['càc', 1],
   pincée: ['pincée', 1], pincee: ['pincée', 1], paquet: ['paquet', 1], sachet: ['sachet', 1], boîte: ['boîte', 1], boite: ['boîte', 1],
   gousse: ['gousse', 1], tranche: ['tranche', 1], botte: ['botte', 1], pot: ['pot', 1], verre: ['verre', 1], brin: ['brin', 1],
+  // Recettes en anglais.
+  tbsp: ['càs', 1], tablespoon: ['càs', 1], tsp: ['càc', 1], teaspoon: ['càc', 1], cup: ['cl', 24], lb: ['g', 454], pound: ['g', 454],
+  pinch: ['pincée', 1], clove: ['gousse', 1], slice: ['tranche', 1], can: ['boîte', 1], bunch: ['botte', 1],
 };
 const esc = (u: string) => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNIT_RE = new RegExp(
@@ -61,24 +64,17 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
       unit = 'pièce';
     }
   }
-  const name = orthographe(line.replace(/^(?:(?:de|des)\s+|d['’]\s*)/i, '').trim());
+  const brut = line.replace(/^(?:(?:de|des)\s+|d['’]\s*)/i, '').trim();
+  const name = traduire(brut) ?? orthographe(brut);
   if (!name) return null;
   return { name, qty: qty / (pour || 1), unit };
 }
 
-// Fautes courantes des légendes (accents oubliés) : corrigées mot par mot, la majuscule gardée.
-// shortcut: liste fixe d'aliments ; en ajouter quand une faute revient dans les courses.
-const ORTHO: Record<string, string> = {
-  echalote: 'échalote', creme: 'crème', fraiche: 'fraîche', oeuf: 'œuf', boeuf: 'bœuf', epinard: 'épinard', celeri: 'céleri',
-  gruyere: 'gruyère', chevre: 'chèvre', mache: 'mâche', cacahuete: 'cacahuète', pate: 'pâte', feuilletee: 'feuilletée',
-  brisee: 'brisée', hachee: 'hachée', hache: 'haché', rape: 'râpé', rapee: 'râpée', concassee: 'concassée', concentre: 'concentré',
-  erable: 'érable', maizena: 'maïzena', puree: 'purée', sesame: 'sésame', clementine: 'clémentine', legume: 'légume',
-  cotelette: 'côtelette', emince: 'émincé', eminces: 'émincés', epice: 'épice',
-  pates: 'pâtes', oeufs: 'œufs', epinards: 'épinards', legumes: 'légumes', epices: 'épices', echalotes: 'échalotes',
-};
+// Accents oubliés dans les légendes (« echalote », « creme fraiche ») : corrigés mot par mot avec le dictionnaire,
+// la majuscule gardée. Un mot inconnu ou douteux reste tel quel.
 export function orthographe(nom: string): string {
   return nom.replace(/\p{L}+/gu, (w) => {
-    const bon = ORTHO[w.toLowerCase()];
+    const bon = accentue(w);
     if (!bon) return w;
     return w[0] === w[0].toUpperCase() ? bon[0].toUpperCase() + bon.slice(1) : bon;
   });
@@ -93,8 +89,14 @@ export function parseIngredients(text: string, pour = 1): Ingredient[] {
     .filter((x): x is Ingredient => x !== null);
 }
 
-// « 1,5 patates » : nombre sans unité sur un aliment qui ne se compte pas → à vérifier (orange).
+// Plus que ça par personne, c'est sûrement une faute de frappe (« 500 càs de sel », « 3 kg de poivre »).
+const MAX_PAR_PERSONNE: Record<string, number> = { g: 2500, cl: 300, càs: 10, càc: 15, pincée: 5, gousse: 5, tranche: 10 };
+const MAX_BASIQUE: Record<string, number> = { g: 30, càs: 3, càc: 5 }; // sel, poivre, huile…
+
+// À vérifier (orange) : quantité bizarre, ou « 1,5 patates » (nombre sans unité sur un aliment qui ne se compte pas).
 export function aVerifier(ing: Ingredient, pour = 1): boolean {
+  const max = (infoAliment(ing.name)?.basique ? MAX_BASIQUE : MAX_PAR_PERSONNE)[ing.unit] ?? MAX_PAR_PERSONNE[ing.unit];
+  if (max && ing.qty > max) return true;
   if (ing.unit !== 'pièce') return false;
   const info = infoAliment(ing.name);
   if (info) return !info.compte;

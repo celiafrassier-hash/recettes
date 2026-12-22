@@ -1,4 +1,4 @@
-import { infoAliment, rayonDe, type Rayon } from './aliments';
+import { infoAliment, nomExact, nomPropre, rayonDe, type Rayon } from './aliments';
 import { parseIngredients, type Ingredient } from './ingredients';
 import { norm } from './texte';
 
@@ -9,13 +9,16 @@ export type CaseMenu = { recette: string | 'plaisir'; personnes: number; note?: 
 // `ajoute` + nom/unite : article ajouté à la main (pas issu d'une recette).
 export type Ajustement = { coche?: boolean; retire?: boolean; qty?: number | null; ajoute?: boolean; nom?: string | null; unite?: string | null };
 
-// Jamais dans la liste : on en a presque toujours (une phrase le rappelle sous la liste).
-export const BASIQUES = ['sel', 'poivre', 'huile'];
-const basique = (name: string) => BASIQUES.some((b) => (' ' + norm(name) + ' ').startsWith(' ' + b + ' ')) && !/vinaigre|sesame/.test(norm(name));
+// Jamais dans la liste : on en a presque toujours (une phrase le rappelle sous la liste). Le dictionnaire les marque « basique ».
+export const BASIQUES = ['sel', 'poivre', 'huile', 'eau', 'glaçons'];
+const basique = (name: string) => !!infoAliment(name)?.basique;
 
-export type Ligne = { cle: string; name: string; qty: number; unit: string; rayon: Rayon; coche: boolean };
+// `ordre` : place dans le magasin (ordre du dictionnaire), les inconnus à la fin.
+export type Ligne = { cle: string; name: string; qty: number; unit: string; rayon: Rayon; coche: boolean; ordre: number };
 
-export const cleLigne = (name: string, unit: string) => norm(name) + '|' + unit;
+// Synonymes regroupés : « patates » et « pomme de terre » font une seule ligne.
+export const cleLigne = (name: string, unit: string) => norm(nomExact(name) ?? name) + '|' + unit;
+const ordreDe = (name: string) => infoAliment(name)?.ordre ?? 1e6;
 
 // Note d'un repas (« + 200 g haricots verts, sans riz ») : ce qui est ajouté part dans les courses, quantité telle quelle.
 // shortcut: seuls les morceaux qui commencent par « sans » sont ignorés ; « pas de riz » deviendrait un article.
@@ -45,7 +48,7 @@ export function listeCourses(
   const ajouter = (i: Ingredient, n: number) => {
     if (basique(i.name)) return;
     const cle = cleLigne(i.name, i.unit);
-    const l = lignes.get(cle) ?? { cle, name: i.name, qty: 0, unit: i.unit, rayon: rayonDe(i.name), coche: false };
+    const l = lignes.get(cle) ?? { cle, name: nomPropre(i.name), qty: 0, unit: i.unit, rayon: rayonDe(i.name), coche: false, ordre: ordreDe(i.name) };
     l.qty += i.qty * n;
     lignes.set(cle, l);
   };
@@ -61,9 +64,10 @@ export function listeCourses(
   }
   if (!seulement) {
     for (const [cle, a] of Object.entries(ajustements)) {
-      if (a.ajoute && a.nom && !lignes.has(cle)) lignes.set(cle, { cle, name: a.nom, qty: 0, unit: a.unite ?? '', rayon: rayonDe(a.nom), coche: false });
+      if (a.ajoute && a.nom && !lignes.has(cle)) lignes.set(cle, { cle, name: a.nom, qty: 0, unit: a.unite ?? '', rayon: rayonDe(a.nom), coche: false, ordre: ordreDe(a.nom) });
     }
   }
+  reunirGrammesEtPieces(lignes);
   const out: Ligne[] = [];
   for (const l of lignes.values()) {
     const a = ajustements[l.cle];
@@ -71,6 +75,19 @@ export function listeCourses(
     out.push({ ...l, qty: a?.qty ?? l.qty, coche: !!a?.coche });
   }
   return { lignes: out, sansIngredients };
+}
+
+// « 200 g d'oignon » + « 1 oignon » : une seule ligne en pièces (le dictionnaire sait qu'un oignon pèse ~100 g).
+// Seulement quand les deux existent : « 500 g de carottes » seul reste en grammes.
+function reunirGrammesEtPieces(lignes: Map<string, Ligne>) {
+  for (const [cle, g] of lignes) {
+    if (g.unit !== 'g') continue;
+    const poids = infoAliment(g.name)?.poids;
+    const p = lignes.get(cle.replace(/\|g$/, '|pièce'));
+    if (!poids || !p) continue;
+    p.qty += g.qty / poids;
+    lignes.delete(cle);
+  }
 }
 
 function nombre(n: number): string {
