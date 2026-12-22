@@ -126,7 +126,8 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
             <button key={r.id} className={r.id === nouvelle ? 'recette nouvelle' : 'recette'} onClick={() => ouvrir(r.id)} aria-label={`Voir la recette ${r.nom}`}>
               <span className="visuel" style={{ background: couleurDe(r) }}>
                 {r.photo && <img src={r.photo} alt="" loading="lazy" />}
-                <span className={moiFait ? 'statut fait' : 'statut'}>{moiFait ? 'Déjà faite' : 'À tester'}</span>
+                {/* « À tester » est un onglet : sur la carte, on ne marque que les recettes déjà faites. */}
+                {moiFait && <span className="statut fait" aria-label="Déjà faite">✓</span>}
                 <span className="badges"><Pastille membre={membres.find((m) => m.id === r.ajoutee_par)} /><LogoType type={r.type} /></span>
                 {!r.photo && <span className="initiale" aria-hidden="true">{r.nom.trim()[0]?.toUpperCase()}</span>}
                 {aCompleter(r) && <span className="point-completer" aria-hidden="true">!</span>}

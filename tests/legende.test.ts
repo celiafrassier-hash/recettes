@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decouper, legendeDe } from '../src/lib/legende';
+import { parseLine } from '../src/lib/ingredients';
 
 // Légendes inventées, au même format que de vrais posts Insta.
 const AVEC_PUCES = `TARTINES AU SAUMON
@@ -167,5 +168,14 @@ describe('couvertureEmbed', () => {
     expect(couvertureEmbed(`<div>${img}</div>`)).toBe('https://cdn/a.jpg?stp=dst-jpg_e35_p1080x1080&oh=2');
     expect(couvertureEmbed('<img class="EmbeddedMediaImage" src="https://cdn/b.jpg?x=1&amp;y=2">')).toBe('https://cdn/b.jpg?x=1&y=2');
     expect(couvertureEmbed('<html>rien</html>')).toBeNull();
+  });
+});
+
+describe('ingrédients : jus et consignes', () => {
+  it('jus d’un demi citron → 1/2 citron ; « dilué dans » retiré', () => {
+    expect(parseLine("Le jus d'un demi citron")).toEqual({ name: 'citron', qty: 0.5, unit: 'pièce' });
+    expect(parseLine('2 oz maple syrup')).toEqual({ name: 'maple syrup', qty: 6, unit: 'cl' });
+    expect(parseLine('le jus de 1 citron vert')).toEqual({ name: 'citron vert', qty: 1, unit: 'pièce' });
+    expect(parseLine("1 cube bouillon de poulet dilué dans 400ml d'eau")).toEqual({ name: 'cube bouillon de poulet', qty: 1, unit: 'pièce' });
   });
 });

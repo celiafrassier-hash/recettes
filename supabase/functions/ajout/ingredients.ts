@@ -5,7 +5,7 @@ export type Ingredient = { name: string; qty: number; unit: string };
 
 const UNITS: Record<string, [string, number]> = {
   kg: ['g', 1000], g: ['g', 1], gr: ['g', 1], gramme: ['g', 1],
-  l: ['cl', 100], litre: ['cl', 100], dl: ['cl', 10], cl: ['cl', 1], ml: ['cl', 0.1],
+  l: ['cl', 100], litre: ['cl', 100], dl: ['cl', 10], cl: ['cl', 1], ml: ['cl', 0.1], oz: ['cl', 3],
   'c. à soupe': ['càs', 1], 'c à soupe': ['càs', 1], 'cuillère à soupe': ['càs', 1], 'cuillere a soupe': ['càs', 1], càs: ['càs', 1], cas: ['càs', 1], cs: ['càs', 1], 'cuillères à soupe': ['càs', 1], 'c à s': ['càs', 1], 'c. à s.': ['càs', 1],
   'c. à café': ['càc', 1], 'c à café': ['càc', 1], 'cuillère à café': ['càc', 1], 'cuillere a cafe': ['càc', 1], càc: ['càc', 1], cac: ['càc', 1], cc: ['càc', 1], 'cuillères à café': ['càc', 1], 'c à c': ['càc', 1], 'c. à c.': ['càc', 1],
   pincée: ['pincée', 1], pincee: ['pincée', 1], paquet: ['paquet', 1], sachet: ['sachet', 1], boîte: ['boîte', 1], boite: ['boîte', 1],
@@ -31,6 +31,11 @@ function toNum(s: string): number {
 export function parseLine(raw: string, pour = 1): Ingredient | null {
   let line = raw.trim().replace(/^[-•*·–—]+\s*/, '');
   if (!line) return null;
+  // « le jus d'un demi citron » → « 1/2 citron » : on achète le citron, pas le jus.
+  const jus = line.match(/^(?:le\s+)?jus\s+(?:d['’]\s*|de\s+)(.+)$/i);
+  if (jus) line = jus[1].replace(/^(?:une?\s+)?demie?\b/i, '1/2').replace(/^une?\b/i, '1');
+  // « dilué dans 400 ml d'eau » : une consigne, pas un ingrédient à acheter.
+  line = line.replace(/\s*,?\s+dilu[ée]e?s?\s+dans\b.*$/i, '');
   let qty = 0;
   let unit = '';
   const m = line.match(NUM_RE);

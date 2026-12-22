@@ -62,7 +62,7 @@ h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weigh
 .visuel { height: 124px; position: relative; display: flex; align-items: flex-end; padding: 10px; }
 .initiale { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 44px; line-height: 1; color: rgba(31, 42, 36, 0.85); }
 .statut { position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 10px; background: #fff; }
-.statut.fait { background: var(--encre); color: #fff; }
+.statut.fait { background: var(--encre); color: #fff; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; }
 .badges { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
 .logo-type, .pastille { width: 26px; height: 26px; border-radius: 9px; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--encre); }
 .pastille { border-radius: 13px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
