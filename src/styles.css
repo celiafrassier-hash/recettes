@@ -321,12 +321,16 @@ button:disabled { opacity: 0.6; }
 /* Fiche : nom + petit crayon pour le modifier. */
 .crayon-nom { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -8px 0 -8px 2px; border: 0; background: none; color: var(--doux); cursor: pointer; }
 
-/* Fautes en orange : le double du texte doit avoir exactement la même mise en page que le textarea. */
-.zone-fautes { position: relative; display: grid; background: #fff; border-radius: 14px; }
-.zone-fautes textarea, .miroir { grid-area: 1 / 1; min-width: 0; width: 100%; margin: 0; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; }
-.zone-fautes textarea { position: relative; background: transparent; resize: none; overflow: hidden; line-height: 1.6; }
+/* Fautes en orange : le double du texte doit avoir exactement la même mise en page que le champ. */
+.zone-fautes { display: grid; flex: 1; min-width: 0; background: #fff; border-radius: 14px; }
+.zone-fautes textarea, .zone-fautes input, .miroir { grid-area: 1 / 1; min-width: 0; width: 100%; margin: 0; letter-spacing: normal; }
+.zone-fautes textarea, .zone-fautes input { position: relative; background: transparent; }
+.zone-fautes textarea, .miroir { white-space: pre-wrap; overflow-wrap: break-word; }
+.zone-fautes textarea { resize: none; overflow: hidden; line-height: 1.6; }
 .miroir { border: 2px solid transparent; padding: 12px 14px; font-size: 16px; line-height: 1.6; color: transparent; }
+.une-ligne input { min-height: 44px; } /* place pour la vague */
+.une-ligne .miroir { padding: 0; border-width: 0; white-space: pre; overflow: hidden; height: 0; min-height: 100%; }
 .miroir u { text-decoration: underline wavy #e06a00 2px; text-underline-offset: 4px; }
-.bulle-faute { position: absolute; z-index: 2; display: flex; max-width: 100%; background: #fff; border: 1px solid #c9d0c6; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(31, 42, 36, 0.25); }
-.bulle-faute button { min-height: 46px; border: 0; background: #fff; padding: 0 16px; font-weight: 700; color: var(--encre); cursor: pointer; }
+.bulle-faute { position: fixed; inset: auto; z-index: 100; display: flex; margin: 0; padding: 0; width: max-content; max-width: calc(100vw - 16px); background: #fff; border: 1px solid #c9d0c6; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(31, 42, 36, 0.25); }
+.bulle-faute button { flex: none; width: auto; height: auto; min-height: 46px; border: 0; border-radius: 0; background: #fff; padding: 0 16px; font-size: 16px; font-weight: 700; color: var(--encre); cursor: pointer; }
 .bulle-faute button + button { border-left: 1px solid var(--trait); font-weight: 400; font-size: 14px; color: var(--doux); }

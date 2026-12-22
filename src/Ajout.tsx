@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChampIngredients } from './Ingredients';
+import { ZoneFautes } from './ZoneFautes';
 import { categoriesProposees, ressemblantes, type Recette } from './lib/carnet';
 import { parseIngredients } from './lib/ingredients';
 import { cleLien } from './lib/liens';
@@ -50,7 +51,9 @@ export default function Ajout({ lienPartage, recettes, ouvrir, ajouter, fermer }
   const champ = (label: string, valeur: string, set: (v: string) => void, place: string, type = 'text') => (
     <label className="champ">
       <span>{label}</span>
-      <input type={type} inputMode={type === 'url' ? 'url' : undefined} autoCapitalize={type === 'url' ? 'none' : undefined} value={valeur} onChange={(e) => { set(e.target.value); setErreur(''); setProches([]); }} placeholder={place} autoFocus={mode === 'web' ? type === 'url' : true} />
+      {type === 'url'
+        ? <input type="url" inputMode="url" autoCapitalize="none" value={valeur} onChange={(e) => { set(e.target.value); setErreur(''); setProches([]); }} placeholder={place} autoFocus={mode === 'web'} />
+        : <ZoneFautes texte={valeur} setTexte={(t) => { set(t); setErreur(''); setProches([]); }} aria-label={label} placeholder={place} autoFocus={mode !== 'web'} />}
     </label>
   );
 
@@ -91,10 +94,10 @@ export default function Ajout({ lienPartage, recettes, ouvrir, ajouter, fermer }
                     ))}
                   </div>
                 )}
-                <label className="champ">
+                <div className="champ">
                   <span>Étapes <em className="petit">(facultatif)</em></span>
-                  <textarea rows={4} value={etapes} onChange={(e) => setEtapes(e.target.value)} placeholder={'Une ligne par étape'} />
-                </label>
+                  <ZoneFautes rows={4} texte={etapes} setTexte={setEtapes} aria-label="Étapes (facultatif)" placeholder="Une ligne par étape" />
+                </div>
               </>
             )}
             {erreur && <div className="alerte" role="alert">{erreur}</div>}

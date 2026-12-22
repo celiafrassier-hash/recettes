@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RAYONS, type Rayon } from './lib/aliments';
+import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
@@ -171,7 +172,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
 
       <form className="ajout-article" onSubmit={ajouterArticle}>
         <label className="cache" htmlFor="ajout-article">Ajouter un article</label>
-        <input id="ajout-article" value={ajout} onChange={(e) => setAjout(e.target.value)} placeholder="Ajouter un article (ex. 2 baguettes)" />
+        <ZoneFautes id="ajout-article" texte={ajout} setTexte={setAjout} placeholder="Ajouter un article (ex. 2 baguettes)" />
         <button className="principal" aria-label="Ajouter l'article">+</button>
       </form>
 

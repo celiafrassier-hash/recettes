@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Feuille, LogoType, Pastille } from './Carnet';
 import { ChampIngredients, Personnes } from './Ingredients';
+import { ZoneFautes } from './ZoneFautes';
 import { aCompleter, categoriesProposees, couleurDe, deplacerVers, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
 import { deSaison } from './lib/aliments';
@@ -87,7 +88,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             {auteur && <span className="petit">Ajoutée par {auteur.id === moi ? 'moi' : auteur.prenom}</span>}
             {edNom ? (
               <form className="edition" onSubmit={async (e) => { e.preventDefault(); if (!edNom.nom.trim()) return; await modifier({ nom: edNom.nom.trim() }); setEdNom(null); }}>
-                <label className="champ"><span>Nom</span><input value={edNom.nom} onChange={(e) => setEdNom({ ...edNom, nom: e.target.value })} autoFocus /></label>
+                <label className="champ"><span>Nom</span><ZoneFautes texte={edNom.nom} setTexte={(nom) => setEdNom({ ...edNom, nom })} aria-label="Nom" autoFocus /></label>
                 <div className="boutons"><button type="button" className="secondaire" onClick={() => setEdNom(null)}>Annuler</button><button className="principal">Enregistrer</button></div>
               </form>
             ) : (
@@ -151,7 +152,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
                   <button className="nouvelle" onClick={() => setNouvCat('')}>+ Nouvelle</button>
                 ) : (
                   <form className="nouvelle-cat" onSubmit={(e) => { e.preventDefault(); ajouterCat(nouvCat); }}>
-                    <input value={nouvCat} onChange={(e) => setNouvCat(e.target.value)} placeholder="Apéro, brunch…" aria-label="Nom de la nouvelle catégorie" maxLength={40} autoFocus />
+                    <ZoneFautes texte={nouvCat} setTexte={setNouvCat} placeholder="Apéro, brunch…" aria-label="Nom de la nouvelle catégorie" maxLength={40} autoFocus />
                     <button type="button" className="secondaire" onClick={() => setNouvCat(null)}>Annuler</button>
                     <button className="principal">Créer</button>
                   </form>
@@ -210,8 +211,8 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             <h3>Étapes</h3>
             {edEtapes !== null ? (
               <>
-                <label className="champ"><span className="petit">Une ligne par étape. Note tes astuces pour la prochaine fois.</span>
-                  <textarea rows={6} value={edEtapes} onChange={(e) => setEdEtapes(e.target.value)} autoFocus /></label>
+                <div className="champ"><span className="petit">Une ligne par étape. Note tes astuces pour la prochaine fois.</span>
+                  <ZoneFautes rows={6} texte={edEtapes} setTexte={setEdEtapes} aria-label="Étapes, une ligne par étape" autoFocus /></div>
                 <div className="boutons">
                   <button className="secondaire" onClick={() => setEdEtapes(null)}>Annuler</button>
                   <button className="principal" onClick={async () => {

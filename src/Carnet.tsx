@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { norm } from './lib/texte';
+import { ZoneFautes } from './ZoneFautes';
 import { CATEGORIES, chercher, aCompleter, couleurDe, deSaisonDans, resume, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
 
 export function LogoType({ type }: { type: Recette['type'] }) {
@@ -88,7 +89,7 @@ export function Categories({ recettes, categories, cat, setCat, creerCategorie, 
           <button className="nouvelle" onClick={() => setNouvCat('')}>+ Nouvelle</button>
         ) : (
           <form className="nouvelle-cat" onSubmit={creer}>
-            <input value={nouvCat} onChange={(e) => setNouvCat(e.target.value)} placeholder="Apéro, brunch…" aria-label="Nom de la nouvelle catégorie" maxLength={40} autoFocus />
+            <ZoneFautes texte={nouvCat} setTexte={setNouvCat} placeholder="Apéro, brunch…" aria-label="Nom de la nouvelle catégorie" maxLength={40} autoFocus />
             <button type="button" className="secondaire" onClick={() => setNouvCat(null)}>Annuler</button>
             <button className="principal">Créer</button>
           </form>
@@ -121,7 +122,7 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
       <label className="recherche">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <span className="cache">Rechercher une recette</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="crevettes, ravioles, gratin…" />
+        <ZoneFautes type="search" aria-label="Rechercher une recette" texte={q} setTexte={setQ} placeholder="crevettes, ravioles, gratin…" />
       </label>
       <div className="onglets-etat" role="group" aria-label="Où en est la recette">
         <button aria-pressed={etat === 'toutes'} onClick={() => setEtat('toutes')}>Toutes</button>

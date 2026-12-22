@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Categories } from './Carnet';
+import { ZoneFautes } from './ZoneFautes';
 import { chercher, couleurDe, couleursSemaine, type Recette } from './lib/carnet';
 import { JOURS, JOURS_LONGS, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { libelleSemaine, lundiDe } from './lib/semaines';
@@ -242,7 +243,7 @@ function FeuilleRepas({ titre, plats, nomPlat, ajouter, retirer, supprimer, ferm
         <button className="secondaire ajout-plat" onClick={ajouter}>+ Ajouter un plat</button>
         <form onSubmit={(e) => { e.preventDefault(); partir(); }}>
           <label className="champ"><span>Une note</span>
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="+ 200 g haricots verts (va dans les courses)" maxLength={200} /></label>
+            <ZoneFautes aria-label="Une note" texte={note} setTexte={setNote} placeholder="+ 200 g haricots verts (va dans les courses)" maxLength={200} /></label>
         </form>
         <p className="petit">Pour le changer de jour : reste appuyée sur le repas et glisse-le. Sur un repas déjà posé, les deux se réunissent.</p>
         <button className="lien-bouton rouge" onClick={supprimer}>Supprimer le repas</button>
@@ -283,14 +284,14 @@ function FeuilleChoix({ recettes, categories, auMenu, faites, choisir, fermer }:
           <label>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M14 6l4 4" /></svg>
             <span className="cache">Écrire un plat sans recette</span>
-            <input value={libre} onChange={(e) => setLibre(e.target.value)} maxLength={60} placeholder="Écris un plat (ex. haricots patates)" />
+            <ZoneFautes aria-label="Écrire un plat sans recette" texte={libre} setTexte={setLibre} maxLength={60} placeholder="Écris un plat (ex. haricots patates)" />
           </label>
           <button className="principal" aria-label="Mettre ce plat au menu" disabled={!libre.trim()}>+</button>
         </form>
         <label className="recherche">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span className="cache">Chercher une recette</span>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher…" />
+          <ZoneFautes type="search" aria-label="Chercher une recette" texte={q} setTexte={setQ} placeholder="Chercher…" />
         </label>
         <Categories recettes={recettes} categories={categories} cat={cat} setCat={setCat} />
         {!q && !cat && (
