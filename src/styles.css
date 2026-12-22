@@ -17,8 +17,11 @@ body {
 }
 button { font: inherit; }
 .page { max-width: 480px; margin: 0 auto; padding: 32px 20px 40px; display: flex; flex-direction: column; gap: 18px; }
-.entete { display: flex; align-items: center; gap: 12px; }
-.entete img { border-radius: 13px; }
+.entete { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+.titre-entete { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.titre-entete h1 { font-size: clamp(22px, 7.4vw, 30px); line-height: 1.1; text-align: center; }
+.entete img { flex: none; border-radius: 12px; }
+.rond-entete { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--encre); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 2px rgba(31, 42, 36, 0.08); }
 h1, h2 { font-family: 'Bricolage Grotesque', sans-serif; margin: 0; }
 h1 { font-size: 32px; font-weight: 800; }
 h2 { font-size: 20px; font-weight: 700; }
@@ -362,7 +365,7 @@ button:disabled { opacity: 0.6; }
 .rangee-recherche .recherche { flex: 1; min-width: 0; }
 .qui { flex: none; min-width: 60px; height: 52px; padding: 0 10px; border: 0; border-radius: 16px; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 2px rgba(31, 42, 36, 0.08); }
 .qui .pastille { border: 2px solid #fff; width: 30px; height: 30px; border-radius: 15px; }
-.qui .pastille + .pastille { margin-left: -9px; background: #2f6b4f; }
+.qui .pastille + .pastille { margin-left: -9px; }
 .qui.actif { background: var(--encre); }
 .resultat { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .liste-qui { display: flex; flex-direction: column; }
@@ -374,5 +377,52 @@ button:disabled { opacity: 0.6; }
 [aria-checked='true'] .interrupteur { background: #2f6b4f; }
 [aria-checked='true'] .interrupteur::after { left: 21px; }
 .liste-qui button:disabled { opacity: 0.45; cursor: default; }
-.trois-points { flex: none; width: 46px; text-align: center; letter-spacing: 2px; color: var(--doux); }
 .nom-colonne { overflow-wrap: anywhere; }
+
+/* Repas à plusieurs plats : chaque plat garde sa couleur */
+.case.plusieurs { padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.case.plusieurs .note-case { margin: 0; padding: 0 6px; }
+.plat-case { flex: 1; border-radius: 10px; padding: 6px 8px; }
+.serre .plat-case { padding: 5px; }
+.aide-plats { flex: 1 1 100%; margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--encre); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.glisse .aide-plats { visibility: hidden; }
+
+/* Recettes qui ne vont pas avec le régime ou les goûts */
+.signal { font-size: 12px; font-weight: 600; color: #7a3a0c; }
+.bandeau-signal { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #fff4d6; color: #5a3a00; font-size: 14px; line-height: 1.4; }
+
+/* Paramètres */
+.param { display: flex; flex-direction: column; gap: 14px; padding-bottom: 90px; }
+.param p { margin: 0; line-height: 1.5; }
+.param .groupe { margin: 6px 0 -6px 4px; font: 600 14px Inter, system-ui, sans-serif; color: var(--doux); }
+.param h3 { font-size: 17px; }
+.param .principal, .param .secondaire { flex: none; }
+.param .champ input { width: 100%; background: #fff; }
+.param .zone-fautes input, .param .zone-fautes textarea { border: 2px solid var(--encre); border-radius: 14px; padding: 12px 14px; font: 400 16px/1.6 Inter, system-ui, sans-serif; color: var(--encre); }
+.liste-param { background: #fff; border-radius: 18px; padding: 0 14px; box-shadow: 0 1px 2px rgba(31, 42, 36, 0.08); }
+.liste-param > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--trait); background: none; color: var(--encre); font-size: 15px; text-align: left; }
+.liste-param > button { cursor: pointer; }
+.liste-param > *:last-child { border-bottom: 0; }
+.param .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.param .t small { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; line-height: 1.4; color: var(--doux); }
+.param .v { max-width: 40%; font-size: 14px; color: var(--doux); text-align: right; }
+.param svg { flex: none; }
+.ico { flex: none; width: 34px; height: 34px; border-radius: 11px; background: #dce3d6; display: grid; place-items: center; }
+.carte-profil { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 0; border-radius: 22px; background: var(--encre); color: #fff; text-align: left; cursor: pointer; }
+.carte-profil .pastille { width: 54px; height: 54px; border-radius: 50%; font-size: 21px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.carte-profil strong { display: block; font: 800 21px 'Bricolage Grotesque', sans-serif; }
+.carte-profil .t small { font-size: 14px; color: #c9d3cb; }
+.teintes { display: flex; gap: 12px; }
+.teintes button { width: 46px; height: 46px; padding: 0; border: 3px solid #fff; border-radius: 50%; color: #fff; font-weight: 700; cursor: pointer; }
+.teintes [aria-pressed='true'] { outline: 3px solid var(--encre); }
+.connu { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; background: #2f6b4f; color: #fff; }
+.connu.doute { background: #fff4d6; color: #6b4a00; }
+.oter { flex: none; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--encre); font-size: 22px; cursor: pointer; }
+.param .nouvelle-cat button { height: auto; min-height: 50px; border: 0; }
+.param .nouvelle-cat input { height: 50px; }
+.titre-entete h1.court { font-size: 21px; }
+.param .nouvelle-cat button:disabled, .param .plein:disabled { opacity: 0.5; cursor: default; }
+.param details { display: block; }
+.param summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.param details p { margin: 0 0 10px; }
+.lien-pdf { display: flex; align-items: center; justify-content: center; text-decoration: none; }

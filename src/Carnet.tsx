@@ -1,3 +1,4 @@
+import { signaler, type Gouts } from './lib/gouts';
 import { useState } from 'react';
 import { norm } from './lib/texte';
 import { useDescendre } from './Poignee';
@@ -19,7 +20,7 @@ export function LogoType({ type }: { type: Recette['type'] }) {
 
 export function Pastille({ membre }: { membre?: Membre }) {
   if (!membre) return null;
-  return <span className="pastille" role="img" aria-label={`Ajoutée par ${membre.prenom}`}>{membre.initiale}</span>;
+  return <span className="pastille" role="img" aria-label={`Ajoutée par ${membre.prenom}`} style={{ background: membre.couleur ?? undefined }}>{membre.initiale}</span>;
 }
 
 // Catégories en boutons : fermé, les 5 plus utilisées (plus celle choisie) tiennent sur 2 lignes ; « Toutes » déplie le reste.
@@ -101,7 +102,7 @@ export function Categories({ recettes, categories, cat, setCat, creerCategorie, 
 }
 
 // « Les recettes de qui ? » : à côté de la recherche, car ça change de carnet, pas de genre de plat.
-function FeuilleQui({ membres, qui, choisir, fermer }: { membres: Membre[]; qui: string; choisir: (id: string) => void; fermer: () => void }) {
+function FeuilleQui({ membres, qui, choisir, fermer }: { membres: Membre[]; qui: string[]; choisir: (ids: string[]) => void; fermer: () => void }) {
   const { part, partir, tirer, style } = useDescendre(fermer);
   return (
     <div className={part ? 'voile part' : 'voile'} onClick={partir}>
@@ -109,28 +110,33 @@ function FeuilleQui({ membres, qui, choisir, fermer }: { membres: Membre[]; qui:
         <div className="haut-choix" {...tirer}><span className="poignee-feuille" aria-hidden="true" /></div>
         <h2>Les recettes de qui ?</h2>
         <div className="liste-qui">
-          {[null, ...membres].map((m) => (
-            <button key={m?.id ?? ''} aria-pressed={qui === (m?.id ?? '')} onClick={() => { choisir(m?.id ?? ''); partir(); }}>
-              {m && <Pastille membre={m} />}<span>{m?.prenom ?? 'Tout le monde'}</span>{qui === (m?.id ?? '') && <span aria-hidden="true">✓</span>}
-            </button>
-          ))}
+          <button aria-pressed={!qui.length} onClick={() => choisir([])}><span>Tout le monde</span>{!qui.length && <span aria-hidden="true">✓</span>}</button>
+          {membres.map((m) => {
+            const oui = qui.includes(m.id);
+            return (
+              <button key={m.id} aria-pressed={oui} onClick={() => choisir(oui ? qui.filter((x) => x !== m.id) : [...qui, m.id])}>
+                <Pastille membre={m} /><span>{m.prenom}</span>{oui && <span aria-hidden="true">✓</span>}
+              </button>
+            );
+          })}
         </div>
+        <button className="secondaire ajout-plat" onClick={partir}>OK</button>
       </div>
     </div>
   );
 }
 
-type Props = { recettes: Recette[]; categories: string[]; creerCategorie: (nom: string) => void; supprimerCategorie: (nom: string) => void; membres: Membre[]; statuts: Statut[]; moi: string; ouvrir: (id: string) => void; nouvelle?: string | null; lecture?: string | null };
+type Props = { recettes: Recette[]; categories: string[]; creerCategorie: (nom: string) => void; supprimerCategorie: (nom: string) => void; membres: Membre[]; gouts: Gouts; statuts: Statut[]; moi: string; ouvrir: (id: string) => void; nouvelle?: string | null; lecture?: string | null };
 
-export default function Carnet({ recettes, categories, creerCategorie, supprimerCategorie, membres, statuts, moi, ouvrir, nouvelle, lecture }: Props) {
+export default function Carnet({ recettes, categories, creerCategorie, supprimerCategorie, membres, gouts, statuts, moi, ouvrir, nouvelle, lecture }: Props) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   // Onglets « où en est la recette », à combiner avec les catégories « quel genre de plat ».
   const [etat, setEtat] = useState<'toutes' | 'tester' | 'completer'>('toutes');
   const [saison, setSaison] = useState(false);
-  const [qui, setQui] = useState(''); // membre dont on regarde les recettes ; '' = tout le monde
+  const [qui, setQui] = useState<string[]>([]); // membres dont on regarde les recettes ; vide = tout le monde
   const [choixQui, setChoixQui] = useState(false);
-  const membreQui = membres.find((m) => m.id === qui);
+  const choisis = membres.filter((m) => qui.includes(m.id));
   const [infoSaison, setInfoSaison] = useState(false);
   const mois = new Date().getMonth() + 1;
   const fait = (r: string, m: string) => statuts.some((s) => s.recette === r && s.membre === m && s.valeur === 'deja_faite');
@@ -140,7 +146,7 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
   const liste = chercher(recettes, q, cat)
     .filter((r) => (etat === 'tester' ? !fait(r.id, moi) : etat === 'completer' ? !!aCompleter(r) : true))
     .filter((r) => !saison || deSaison(r))
-    .filter((r) => !membreQui || r.ajoutee_par === membreQui.id);
+    .filter((r) => !choisis.length || choisis.some((m) => m.id === r.ajoutee_par));
 
   return (
     <div className="carnet">
@@ -151,8 +157,8 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
         <ZoneFautes type="search" aria-label="Rechercher une recette" texte={q} setTexte={setQ} placeholder="crevettes, ravioles, gratin…" />
       </label>
       {membres.length > 1 && (
-        <button className={membreQui ? 'qui actif' : 'qui'} aria-label={`Recettes de : ${membreQui?.prenom ?? 'tout le monde'}. Changer`} onClick={() => setChoixQui(true)}>
-          {(membreQui ? [membreQui] : membres.slice(0, 2)).map((m) => <span key={m.id} className="pastille" aria-hidden="true">{m.initiale}</span>)}
+        <button className={choisis.length ? 'qui actif' : 'qui'} aria-label={`Recettes de : ${choisis.map((m) => m.prenom).join(', ') || 'tout le monde'}. Changer`} onClick={() => setChoixQui(true)}>
+          {(choisis.length ? choisis : membres).slice(0, 3).map((m) => <span key={m.id} className="pastille" aria-hidden="true" style={{ background: m.couleur ?? undefined }}>{m.initiale}</span>)}
         </button>
       )}
       </div>
@@ -182,12 +188,14 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
         )} />
       <div className="petit resultat">
         <span>{recettes.length === 0 ? 'Le carnet est vide : touche + pour ajouter une recette, ou partage une vidéo depuis Instagram.'
-          : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat || saison || etat !== 'toutes' ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}${membreQui ? ` ajoutée${liste.length > 1 ? 's' : ''} par ${membreQui.prenom}` : ''}`}</span>
-        {membreQui && <button className="lien-bouton" onClick={() => setQui('')}>Tout voir</button>}
+          : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat || saison || etat !== 'toutes' ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}${choisis.length ? ` ajoutée${liste.length > 1 ? 's' : ''} par ${new Intl.ListFormat('fr').format(choisis.map((m) => m.prenom))}` : ''}`}</span>
+        {choisis.length > 0 && <button className="lien-bouton" onClick={() => setQui([])}>Tout voir</button>}
       </div>
       <div className="grille">
         {liste.map((r) => {
           const moiFait = fait(r.id, moi);
+          const signal = signaler(r, gouts);
+          const signales = [...new Set([...signal.regime, ...signal.evite])];
           const autres = membres.filter((m) => m.id !== moi && fait(r.id, m.id)).map((m) => m.prenom);
           return (
             <button key={r.id} className={r.id === nouvelle ? 'recette nouvelle' : 'recette'} onClick={() => ouvrir(r.id)} aria-label={`Voir la recette ${r.nom}`}>
@@ -202,6 +210,7 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
               <span className="texte">
                 <strong>{r.nom}</strong>
                 {r.id === lecture ? <span className="lecture"><span className="petit">Lecture {r.type === 'insta' ? 'de la vidéo' : 'du site'}…</span><i /><i /></span> : aCompleter(r) ? <span className="petit a-completer">À compléter</span> : <span className="petit">{resume(r)}</span>}
+                {signales.length > 0 && <span className="signal"><span aria-hidden="true">⊘</span> {signales.slice(0, 2).join(', ')}{signales.length > 2 ? '…' : ''}</span>}
                 {!moiFait && autres.length > 0 && <span className="note">{autres.join(' et ')} l’{autres.length > 1 ? 'ont' : 'a'} déjà faite</span>}
               </span>
             </button>

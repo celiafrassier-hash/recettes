@@ -5,13 +5,14 @@ import { ZoneFautes } from './ZoneFautes';
 import { aCompleter, categoriesProposees, couleurDe, deplacerVers, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
 import { deSaison } from './lib/aliments';
+import { signaler, type Gouts } from './lib/gouts';
 import { parseIngredients } from './lib/ingredients';
 import { supabase } from './lib/supabase';
 import { norm } from './lib/texte';
 import { Poignee, useDescendre, usePoignee } from './Poignee';
 
 type Props = {
-  r: Recette; categories: string[]; membres: Membre[]; statuts: Statut[]; moi: string;
+  r: Recette; categories: string[]; membres: Membre[]; gouts: Gouts; statuts: Statut[]; moi: string;
   modifier: (patch: Partial<Recette>) => Promise<void>;
   marquer: (fait: boolean) => Promise<void>;
   supprimer: () => Promise<void>;
@@ -21,7 +22,7 @@ type Props = {
   fermer: () => void;
 };
 
-export default function Fiche({ r, categories, membres, statuts, moi, modifier, marquer, supprimer, mettreAuMenu, photo, editerIngredients, fermer }: Props) {
+export default function Fiche({ r, categories, membres, gouts, statuts, moi, modifier, marquer, supprimer, mettreAuMenu, photo, editerIngredients, fermer }: Props) {
   const [pers, setPers] = useState(r.portions);
   const [edIng, setEdIng] = useState<string | null>(editerIngredients ? versTexte(r.ingredients, r.portions) : null);
   const [edEtapes, setEdEtapes] = useState<string | null>(null);
@@ -44,6 +45,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
   const fait = (m: string) => statuts.some((s) => s.recette === r.id && s.membre === m && s.valeur === 'deja_faite');
   const auteur = membres.find((m) => m.id === r.ajoutee_par);
   const manque = aCompleter(r);
+  const signal = signaler(r, gouts);
   const etapes = r.etapes.split('\n').map((s) => s.trim()).filter(Boolean);
   const ajouterCat = (c: string) => {
     const nom = categories.find((x) => norm(x) === norm(c)) ?? c.trim(); // « apero » rejoint « Apéro » si elle existe
@@ -131,6 +133,13 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
 
           {r.lien && (
             <a className="sombre" href={r.lien} target="_blank" rel="noreferrer">{r.type === 'insta' ? 'Voir la vidéo sur Instagram' : 'Voir la recette sur le site'}</a>
+          )}
+
+          {(signal.regime.length > 0 || signal.evite.length > 0) && (
+            <div className="bandeau-signal">
+              {signal.regime.length > 0 && <span><b>Ne va pas avec ton régime :</b> {signal.regime.join(', ')}</span>}
+              {signal.evite.length > 0 && <span><b>Tu n’aimes pas :</b> {signal.evite.join(', ')}</span>}
+            </div>
           )}
 
           {panneauCat ? (
@@ -236,7 +245,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             <button className={fait(moi) ? 'principal fait' : 'secondaire'} aria-pressed={fait(moi)} onClick={() => marquer(!fait(moi))}>
               {fait(moi) ? 'Déjà faite ✓' : 'Je l’ai faite'}
             </button>
-            <button className="principal" onClick={() => mettreAuMenu(pers === r.portions ? 1 : pers)}>Mettre au menu</button>
+            <button className="principal" onClick={() => mettreAuMenu(pers === r.portions ? gouts.personnes : pers)}>Mettre au menu</button>
           </div>
 
           {confirme ? (

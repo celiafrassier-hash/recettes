@@ -7,13 +7,15 @@ import Courses from './Courses';
 import Fiche from './Fiche';
 import type { Rayon } from './lib/aliments';
 import { norm } from './lib/texte';
-import { couleurDe, couleursSemaine, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
+import { couleurDe, couleursSemaine, habiller, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
+import { GOUTS_VIDES, type Gouts } from './lib/gouts';
 import { cleLien, extraireLien } from './lib/liens';
 import { colonnes, JOURS_LONGS, nomMoment, reunir, toucher, type AjLigne, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { reduire } from './lib/photo';
 import { cleSemaine, lundiDe, semaineParDefaut } from './lib/semaines';
 import { supabase } from './lib/supabase';
 import Menu from './Menu';
+import Parametres, { PARENTE, TITRES, type Page } from './Parametres';
 import Raccourci from './Raccourci';
 
 type Onglet = 'carnet' | 'menu' | 'courses';
@@ -23,6 +25,9 @@ type Donnees = { email: string; membres: (Membre & { email: string })[]; recette
 const COPIE = 'popote-copie';
 // Coches et × faits sans réseau : envoyés au retour du réseau.
 const FILE = 'popote-file';
+// Régime et goûts, avec « envoye: false » tant que le serveur ne les a pas.
+const GOUTS = 'popote-gouts';
+type GoutsGardes = { email: string; valeur: Gouts; envoye: boolean };
 const lire = <T,>(cle: string, defaut: T): T => {
   try {
     return JSON.parse(localStorage.getItem(cle) || 'null') ?? defaut;
@@ -55,6 +60,14 @@ const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfo
 
 const ERREUR = 'Pas enregistré (réseau ?). Réessaie.';
 
+async function envoyerGouts() {
+  const g = lire<GoutsGardes | null>(GOUTS, null);
+  if (!g || g.envoye) return;
+  const { error } = await supabase.from('reglage').upsert({ valeur: g.valeur });
+  // Changés pendant l'envoi : ils repartiront.
+  if (!error && JSON.stringify(lire(GOUTS, null)) === JSON.stringify(g)) ecrire(GOUTS, { ...g, envoye: true });
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [d, setD] = useState<Donnees | null>(null);
@@ -75,6 +88,9 @@ export default function App() {
     return lien === undefined ? null : { lien };
   });
   const [message, setMessage] = useState('');
+  const [param, setParam] = useState<Page | null>(null); // page Paramètres ouverte ; null = fermée
+  const [gouts, setGouts] = useState<Gouts>(GOUTS_VIDES);
+  const envoiGouts = useRef(0);
   const [raccourci, setRaccourci] = useState(false);
   const [essais, setEssais] = useState<Essai[]>(() => lire(STOCK, []));
   const enCours = useRef(false);
@@ -103,8 +119,9 @@ export default function App() {
       const { error } = await supabase.from('ajustement').upsert(file);
       if (!error) localStorage.removeItem(FILE);
     }
-    const [m, r, s, c, a, k, ry] = await Promise.all([
-      supabase.from('membre').select('id, prenom, initiale, email'),
+    await envoyerGouts();
+    const [m, r, s, c, a, k, ry, rg] = await Promise.all([
+      supabase.from('membre').select('*').order('prenom'), // « * » : marche avant comme après supabase/maj-parametres.sql
       supabase.from('recette').select('*').order('creee_le', { ascending: false }),
       supabase.from('statut').select('*'),
       // « * » : marche avant comme après la colonne `nom` (supabase/maj-repas-libre.sql).
@@ -112,6 +129,7 @@ export default function App() {
       supabase.from('ajustement').select('semaine, cle, coche, retire, qty, ajoute, nom, unite'),
       supabase.from('categorie').select('nom').order('nom'),
       supabase.from('rayon_aliment').select('cle, rayon'),
+      supabase.from('reglage').select('valeur').maybeSingle(),
     ]);
     enCours.current = false;
     if (m.error || r.error || s.error || c.error || a.error || k.error) {
@@ -125,6 +143,12 @@ export default function App() {
     const tout = { email, membres: m.data, recettes: r.data, statuts: s.data, cases: c.data, ajustements, categories: k.data.map((x) => x.nom), rayons: Object.fromEntries((ry.data ?? []).map((x) => [x.cle, x.rayon])) };
     ecrire(COPIE, tout);
     setD(tout);
+    const attente = lire<GoutsGardes | null>(GOUTS, null);
+    if (rg.data && (attente?.envoye ?? true)) {
+      const valeur: Gouts = { ...GOUTS_VIDES, ...rg.data.valeur };
+      ecrire(GOUTS, { email, valeur, envoye: true });
+      setGouts(valeur);
+    }
   }, []);
 
   // Recharge à l'ouverture, au retour sur l'appli et au retour du réseau (l'autre a pu ajouter une recette).
@@ -133,6 +157,9 @@ export default function App() {
     if (!email) return;
     const copie = lire<Donnees | null>(COPIE, null);
     if (copie?.email === email) setD((x) => x ?? copie);
+    const gardes = lire<GoutsGardes | null>(GOUTS, null);
+    if (gardes?.email === email) setGouts({ ...GOUTS_VIDES, ...gardes.valeur });
+    else localStorage.removeItem(GOUTS);
     charger(email);
     const revenir = () => document.visibilityState === 'visible' && charger(email);
     document.addEventListener('visibilitychange', revenir);
@@ -149,7 +176,8 @@ export default function App() {
     return () => clearTimeout(t);
   }, [message]);
 
-  const moi = d?.membres.find((m) => m.email === d.email);
+  const membres = habiller(d?.membres ?? []);
+  const moi = membres.find((m) => m.email === d?.email);
   const recettes = d?.recettes ?? [];
   const sem = cleSemaine(semaine);
 
@@ -338,14 +366,41 @@ export default function App() {
     setMessage('Ajoutée au carnet ✓');
   }
 
-  // Copie de secours du carnet, en fichier, à garder où on veut (en plus de la sauvegarde du dimanche).
-  function exporter() {
-    const blob = new Blob([JSON.stringify({ date: cleSemaine(new Date()), recettes, statuts: d!.statuts }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `popote-recettes-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  // Régime et goûts : gardés tout de suite dans le téléphone, envoyés après une pause (ou au prochain retour du réseau).
+  function changerGouts(g: Gouts) {
+    setGouts(g);
+    ecrire(GOUTS, { email: d!.email, valeur: g, envoye: false });
+    clearTimeout(envoiGouts.current);
+    envoiGouts.current = window.setTimeout(envoyerGouts, 700);
+  }
+
+  async function enregistrerProfil(prenom: string, couleur: string): Promise<boolean> {
+    const { error } = await supabase.rpc('mon_profil', { p_prenom: prenom, p_couleur: couleur });
+    if (error) { setMessage(ERREUR); return false; }
+    maj((x) => ({ ...x, membres: x.membres.map((m) => (m.email === x.email ? { ...m, prenom, couleur, initiale: prenom[0].toUpperCase() } : m)) }));
+    setMessage('Enregistré ✓');
+    return true;
+  }
+
+  // Rien de personnel ne reste dans le téléphone après la déconnexion.
+  async function deconnecter() {
+    clearTimeout(envoiGouts.current);
+    await envoyerGouts();
+    await supabase.auth.signOut({ scope: 'local' });
+    for (const cle of [COPIE, FILE, GOUTS]) localStorage.removeItem(cle);
+    setD(null);
+    setGouts(GOUTS_VIDES);
+    setParam(null);
+    setChoix(null);
+    setOnglet('carnet');
+  }
+
+  async function supprimerCompte() {
+    const { error } = await supabase.rpc('supprimer_mon_compte');
+    if (error) return setMessage('Compte pas supprimé (réseau ?). Réessaie.');
+    localStorage.removeItem(GOUTS);
+    await deconnecter();
+    setMessage('Ton compte est supprimé');
   }
 
   function changerSemaine(n: number) {
@@ -370,13 +425,26 @@ export default function App() {
     return { moment, c, noms: noms.join(' + '), r: recettes.find((x) => x.id === plats.find((y) => y.recette)?.recette) };
   });
 
-  const titre = { carnet: 'Popote', menu: 'Mon menu', courses: 'Mes courses' }[onglet];
+  const titre = param !== null ? TITRES[param] : { carnet: 'Popote', menu: 'Mon menu', courses: 'Mes courses' }[onglet];
+  const allerParam = (p: Page | null) => { setParam(p); scrollTo(0, 0); };
 
   return (
     <main className="page">
       <header className="entete">
-        <img src="./icone-192.png" alt="" width="44" height="44" />
-        <h1>{session && moi ? titre : 'Popote'}</h1>
+        {param !== null ? (
+          <button className="rond-entete" aria-label="Retour" onClick={() => allerParam(param === '' ? null : PARENTE[param] ?? '')}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+        ) : <span />}
+        <span className="titre-entete">
+          {param === null && <img src="./icone-192.png" alt="" width="40" height="40" />}
+          <h1 className={param ? 'court' : undefined}>{session && moi ? titre : 'Popote'}</h1>
+        </span>
+        {session && moi && param === null && (
+          <button className="rond-entete" aria-label="Paramètres" onClick={() => allerParam('')}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 5.2L10.5 2.3L13.5 2.3L13.7 5.2L15.6 6.0L17.8 4.1L19.9 6.2L18.0 8.4L18.8 10.3L21.7 10.5L21.7 13.5L18.8 13.7L18.0 15.6L19.9 17.8L17.8 19.9L15.6 18.0L13.7 18.8L13.5 21.7L10.5 21.7L10.3 18.8L8.4 18.0L6.2 19.9L4.1 17.8L6.0 15.6L5.2 13.7L2.3 13.5L2.3 10.5L5.2 10.3L6.0 8.4L4.1 6.2L6.2 4.1L8.4 6.0Z" /><circle cx="12" cy="12" r="2.8" /></svg>
+          </button>
+        )}
       </header>
 
       {session === undefined ? null : !session ? (
@@ -385,7 +453,11 @@ export default function App() {
         <section className="carte"><div className="alerte" role="alert">Ton adresse n’est pas dans la liste des membres. Demande à Celia de l’ajouter.</div></section>
       ) : d && moi ? (
         <>
-          {onglet === 'carnet' && (
+          {param !== null && (
+            <Parametres key={param} page={param} aller={allerParam} moi={moi} email={d.email} membres={membres} recettes={recettes} gouts={gouts} setGouts={changerGouts}
+              enregistrerProfil={enregistrerProfil} dire={setMessage} deconnecter={deconnecter} supprimerCompte={supprimerCompte} />
+          )}
+          {param === null && onglet === 'carnet' && (
             <>
               {essais.length > 0 && (
                 <section className="carte">
@@ -408,31 +480,30 @@ export default function App() {
                   </button>
                 ))}
               </section>
-              <Carnet recettes={recettes} categories={d.categories ?? []} creerCategorie={creerCategorie} supprimerCategorie={supprimerCategorie} membres={d.membres} statuts={d.statuts} moi={moi.id} ouvrir={(id) => setOuverte({ id })} nouvelle={nouvelle} lecture={lecture} />
+              <Carnet recettes={recettes} categories={d.categories ?? []} creerCategorie={creerCategorie} supprimerCategorie={supprimerCategorie} membres={membres} gouts={gouts} statuts={d.statuts} moi={moi.id} ouvrir={(id) => setOuverte({ id })} nouvelle={nouvelle} lecture={lecture} />
               {IPHONE && <button className="lien-bouton" onClick={() => setRaccourci(true)}>Le raccourci « Ajouter à Popote »</button>}
-              <button className="lien-bouton" onClick={exporter}>Exporter mes recettes</button>
             </>
           )}
-          {onglet === 'menu' && (
-            <Menu semaine={semaine} changerSemaine={changerSemaine} cases={casesSemaine} recettes={recettes} categories={d.categories ?? []} faites={new Set(d.statuts.filter((s) => s.membre === moi.id && s.valeur === 'deja_faite').map((s) => s.recette))} choix={choix} setChoix={setChoix} toucherCase={toucherCase} noter={noter} enlever={enlever} deplacer={deplacer}
+          {param === null && onglet === 'menu' && (
+            <Menu personnes={gouts.personnes} semaine={semaine} changerSemaine={changerSemaine} cases={casesSemaine} recettes={recettes} categories={d.categories ?? []} faites={new Set(d.statuts.filter((s) => s.membre === moi.id && s.valeur === 'deja_faite').map((s) => s.recette))} choix={choix} setChoix={setChoix} toucherCase={toucherCase} noter={noter} enlever={enlever} deplacer={deplacer}
               demande={recettes.find((r) => r.id === demande) ?? null}
               ajouterIngredients={() => { setOuverte({ id: demande!, ingredients: true }); setDemande(null); }} plusTard={() => setDemande(null)} />
           )}
-          {onglet === 'courses' && (
+          {param === null && onglet === 'courses' && (
             <Courses semaine={semaine} changerSemaine={changerSemaine} cases={casesSemaine} recettes={recettes}
               ajustements={d.ajustements.filter((a) => a.semaine === sem)} ajuster={ajuster} ajouterIngredients={(id) => setOuverte({ id, ingredients: true })} rayons={d.rayons ?? {}} changerRayon={changerRayon} />
           )}
 
           <nav className="barre" aria-label="Navigation">
-            {(['carnet', 'menu'] as Onglet[]).map((o) => <Onglet key={o} o={o} actif={onglet === o} aller={setOnglet} />)}
+            {(['carnet', 'menu'] as Onglet[]).map((o) => <Onglet key={o} o={o} actif={param === null && onglet === o} aller={(x) => { setParam(null); setOnglet(x); }} />)}
             <button className="plus" aria-label="Ajouter une recette" onClick={() => setAjout({})}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             </button>
             {/* Les courses rouvrent toujours sur la semaine en cours, même si le menu regardait une autre semaine. */}
-            <Onglet o="courses" actif={onglet === 'courses'} aller={(o) => { setSemaine(semaineParDefaut(new Date())); setOnglet(o); }} />
+            <Onglet o="courses" actif={param === null && onglet === 'courses'} aller={(o) => { setParam(null); setSemaine(semaineParDefaut(new Date())); setOnglet(o); }} />
           </nav>
           {fiche && (
-            <Fiche key={fiche.id + String(ouverte?.ingredients)} r={fiche} categories={toutesCategories(recettes, d.categories)} membres={d.membres} statuts={d.statuts} moi={moi.id} editerIngredients={ouverte?.ingredients}
+            <Fiche key={fiche.id + String(ouverte?.ingredients)} r={fiche} categories={toutesCategories(recettes, d.categories)} membres={membres} gouts={gouts} statuts={d.statuts} moi={moi.id} editerIngredients={ouverte?.ingredients}
               modifier={(p) => modifier(fiche.id, p)} marquer={(f) => marquer(fiche.id, f)} supprimer={() => supprimer(fiche.id)}
               photo={(f) => photo(fiche, f)}
               mettreAuMenu={(personnes) => { setChoix({ recette: fiche.id, personnes }); setSemaine(semaineParDefaut(new Date())); setOuverte(null); setOnglet('menu'); }}

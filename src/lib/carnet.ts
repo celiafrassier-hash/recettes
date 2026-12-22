@@ -4,7 +4,19 @@ import { alimentsDans, deSaison, infoAliment, nomExact } from './aliments';
 import { norm } from './texte';
 
 // Formes des lignes Supabase (voir supabase/schema.sql).
-export type Membre = { id: string; prenom: string; initiale: string };
+export type Membre = { id: string; prenom: string; initiale: string; couleur?: string | null };
+export const TEINTES: [string, string][] = [['#8e1b1e', 'Rouge'], ['#2f6b4f', 'Vert'], ['#2b5a8a', 'Bleu'], ['#7a4b8c', 'Violet'], ['#9a5a12', 'Ocre']];
+// Ce qu'on montre des membres : deux lettres si deux prénoms commencent pareil (Celia, Clara), et une couleur libre
+// pour qui n'en a pas choisi.
+export function habiller<M extends Membre>(membres: M[]): M[] {
+  const prises = new Set(membres.map((m) => m.couleur).filter(Boolean));
+  return membres.map((m, i) => {
+    const meme = membres.some((x) => x !== m && x.initiale[0] === m.initiale[0]);
+    const couleur = m.couleur || (TEINTES.find(([c]) => !prises.has(c)) ?? TEINTES[i % TEINTES.length])[0];
+    prises.add(couleur);
+    return { ...m, couleur, initiale: meme ? m.prenom.slice(0, 2) : m.initiale };
+  });
+}
 export type Recette = {
   id: string;
   type: 'insta' | 'web' | 'main';
