@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, oubliesDans, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -102,5 +102,31 @@ describe('ressemblantes', () => {
     expect(ressemblantes(rs, 'gnocchi brocoli').map((r) => r.nom)).toEqual(['Gnocchi brocolis lardons burrata']);
     expect(ressemblantes(rs, 'Poulet moutarde miel').map((r) => r.nom)).toEqual(['Poulet à la moutarde']);
     expect(ressemblantes(rs, 'Gratin de patates')).toEqual([]);
+  });
+});
+
+describe('dictionnaire dans le carnet', () => {
+  const ing = (...n: string[]) => n.map((name) => ({ name, qty: 0, unit: '' }));
+  const r = (nom: string, ingredients: ReturnType<typeof ing>, etapes = '') => ({ id: nom, nom, mots_cles: '', ingredients, etapes, categories: [] }) as unknown as Recette;
+  const rs = [r('Gratin', ing('patates', 'crème')), r('Dorade au four', ing('dorade', 'citron')), r('Wok', ing('blancs de poulet', 'nouilles'))];
+  it('recherche : synonymes et familles', () => {
+    expect(chercher(rs, 'pomme de terre').map((x) => x.nom)).toEqual(['Gratin']);
+    expect(chercher(rs, 'pdt').map((x) => x.nom)).toEqual(['Gratin']);
+    expect(chercher(rs, 'poisson').map((x) => x.nom)).toEqual(['Dorade au four']);
+    expect(chercher(rs, 'viande').map((x) => x.nom)).toEqual(['Wok']);
+  });
+  it('catégories par famille', () => {
+    expect(categoriesProposees({ nom: 'Au four', ingredients: ing('dorade', 'citron') })).toContain('Poisson');
+    expect(categoriesProposees({ nom: 'Poêlée', ingredients: ing('courgette', 'aubergine', 'oignon') })).toEqual(['Légumes', 'Végé']);
+    expect(categoriesProposees({ nom: 'Tarte', ingredients: ing('tomate', 'oignon', 'pâte brisée') })).not.toContain('Légumes');
+  });
+  it('saison par aliment', () => {
+    expect(deSaisonDans({ ingredients: ing('poireaux', 'fraises', 'oignon') }, 12)).toEqual(['poireau']);
+    expect(deSaisonDans({ ingredients: ing('poireaux', 'fraises') }, 6)).toEqual(['fraise']);
+  });
+  it('les étapes parlent aussi de…', () => {
+    expect(oubliesDans({ nom: 'Gnocchis maison', ingredients: ing('farine'), etapes: 'Former les gnocchis, puis les cuire.' })).toEqual([]);
+    const x = { nom: 'Pâtes au poulet', ingredients: ing('pâtes', 'crème liquide', 'blancs de poulet'), etapes: "Faire revenir l'ail dans le beurre et l'huile d'olive. Ajouter le poulet, puis la crème. Saler, poivrer, servir avec une noix de beurre." };
+    expect(oubliesDans(x)).toEqual(['beurre', 'ail']);
   });
 });

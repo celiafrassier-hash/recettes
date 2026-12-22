@@ -1,5 +1,6 @@
 import { afficherQty } from './courses';
 import type { Ingredient } from './ingredients';
+import { alimentsDans, deSaison, infoAliment, nomExact } from './aliments';
 import { norm } from './texte';
 
 // Formes des lignes Supabase (voir supabase/schema.sql).
@@ -64,14 +65,28 @@ const INDICES: [string, string, string][] = [
   ['Petit-déj', '', 'overnight|pancake|porridge|granola|petit dej|muffin|crepe'],
 ];
 const VIANDE_POISSON = /\b(poulet|dinde|volaille|boeuf|steak|viande|veau|agneau|porc|jambon|lardon|bacon|saucisse|chorizo|saumon|thon|cabillaud|colin|crevette|poisson|sardine|truite|moule|calamar)\b/;
+const AROMATES = new Set(['oignon', 'oignon rouge', 'échalote', 'ail', 'oignon nouveau', 'citron', 'citron vert']);
+const ROUGES = new Set(['bœuf', 'steak', 'steak haché', 'viande hachée', 'veau', 'agneau']);
 export function categoriesProposees(r: Pick<Recette, 'nom' | 'ingredients'>): string[] {
   const nom = ` ${norm(r.nom)} `;
   const ing = ` ${r.ingredients.map((i) => norm(i.name)).join(' | ')} `;
   const contient = (texte: string, mots: string) => !!mots && mots.split('|').some((m) => texte.includes(` ${norm(m)} `) || texte.includes(` ${norm(m)}`));
   // « pâtes » seulement au pluriel : « pâte feuilletée » n'est pas un plat de pâtes.
   const pates = /\bp[âa]tes\b/i.test([r.nom, ...r.ingredients.map((i) => i.name)].join(' '));
-  const res = INDICES.filter(([c, i, n]) => contient(ing, i) || contient(nom, n) || (c === 'Pâtes & riz' && pates)).map(([c]) => c);
-  if (r.ingredients.length && !VIANDE_POISSON.test(ing) && !VIANDE_POISSON.test(nom) && !res.includes('Dessert') && !res.includes('Petit-déj')) res.push('Végé');
+  // Le dictionnaire connaît la famille de chaque aliment : « dorade » → Poisson, « magret » → Poulet (volaille).
+  const alim = r.ingredients.map((i) => infoAliment(i.name)).filter((a) => !!a);
+  const fam = (...f: string[]) => alim.some((a) => f.includes(a.famille));
+  const legumes = new Set(alim.filter((a) => a.famille === 'légume' && !AROMATES.has(a.nom)).map((a) => a.nom));
+  const parFamille: Record<string, boolean> = {
+    Poulet: fam('volaille'),
+    'Viande rouge': alim.some((a) => ROUGES.has(a.nom)),
+    Poisson: fam('poisson', 'fruits de mer'),
+    'Pâtes & riz': fam('pâtes', 'riz'),
+    Légumes: legumes.size >= 2, // un oignon ou une tomate seule ne fait pas un plat de légumes
+  };
+  const res = INDICES.filter(([c, i, n]) => parFamille[c] || contient(ing, i) || contient(nom, n) || (c === 'Pâtes & riz' && pates)).map(([c]) => c);
+  const animal = fam('volaille', 'viande', 'poisson', 'fruits de mer') || VIANDE_POISSON.test(ing) || VIANDE_POISSON.test(nom);
+  if (r.ingredients.length && !animal && !res.includes('Dessert') && !res.includes('Petit-déj')) res.push('Végé');
   return res;
 }
 
@@ -90,12 +105,27 @@ export function ressemblantes<R extends Pick<Recette, 'nom'>>(recettes: R[], nom
 }
 
 // Recherche dans nom, mots-clés et ingrédients ; ignore accents, majuscules, pluriel simple. Tous les mots doivent être trouvés.
+// Avec le dictionnaire : « patate » trouve « pomme de terre », « poisson » trouve le cabillaud, « viande » le poulet.
+const ENRICHI = new WeakMap<Ingredient[], string>();
+function texteDe(r: Recette): string {
+  let ing = ENRICHI.get(r.ingredients);
+  if (ing === undefined) {
+    ing = r.ingredients.map((i) => {
+      const a = infoAliment(i.name);
+      const plus = a?.famille === 'volaille' ? 'viande' : a?.famille === 'fruits de mer' ? 'poisson' : '';
+      return [i.name, a?.nom, a?.famille, plus].join(' ');
+    }).join(' ');
+    ENRICHI.set(r.ingredients, ing);
+  }
+  return norm([r.nom, r.mots_cles, ing].join(' '));
+}
 export function chercher(recettes: Recette[], q: string, categorie = ''): Recette[] {
   const mots = norm(q).split(' ').filter(Boolean);
+  const bon = new Map(mots.map((m) => [m, nomExact(m)]));
   return recettes.filter((r) => {
     if (categorie && !r.categories.includes(categorie)) return false;
-    const texte = norm([r.nom, r.mots_cles, ...r.ingredients.map((i) => i.name)].join(' '));
-    return mots.every((m) => texte.includes(m));
+    const texte = texteDe(r);
+    return mots.every((m) => texte.includes(m) || (!!bon.get(m) && texte.includes(norm(bon.get(m)!))));
   });
 }
 
@@ -128,3 +158,22 @@ export function deplacerVers<T>(l: T[], de: number, vers: number): T[] {
   copie.splice(vers, 0, ...copie.splice(de, 1));
   return copie;
 }
+
+// Fruits et légumes de saison de la recette, ce mois-ci (« poireau, potimarron »).
+export function deSaisonDans(r: Pick<Recette, 'ingredients'>, mois = new Date().getMonth() + 1): string[] {
+  return [...new Set(r.ingredients.filter((i) => deSaison(i.name, mois)).map((i) => infoAliment(i.name)!.nom))];
+}
+
+// « Les étapes parlent aussi de : beurre, ail » : aliments cités dans les étapes, absents des ingrédients.
+// Les basiques (sel, huile, eau) ne comptent pas : on en a toujours.
+// Le plat lui-même ne compte pas : des « gnocchis » maison n'ont pas de gnocchis dans les ingrédients.
+export function oubliesDans(r: Pick<Recette, 'nom' | 'ingredients' | 'etapes'>): string[] {
+  if (!r.etapes.trim()) return [];
+  const plat = ` ${norm(r.nom)} `;
+  const deja = r.ingredients.map((i) => ` ${norm(i.name)} `);
+  const noms = new Set(r.ingredients.map((i) => infoAliment(i.name)?.nom));
+  return alimentsDans(r.etapes)
+    .filter((a) => !a.basique && !noms.has(a.nom) && !plat.includes(` ${norm(a.nom)} `) && !deja.some((d) => d.includes(` ${norm(a.nom)} `)))
+    .map((a) => a.nom);
+}
+
