@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { norm } from './lib/texte';
-import { CATEGORIES, chercher, couleurDe, resume, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
+import { CATEGORIES, chercher, aCompleter, couleurDe, resume, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
 
 export function LogoType({ type }: { type: Recette['type'] }) {
   const label = { insta: 'Vidéo Instagram', web: "Recette d'un site web", main: 'Recette écrite à la main' }[type];
@@ -121,10 +121,11 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
                 <span className={moiFait ? 'statut fait' : 'statut'}>{moiFait ? 'Déjà faite' : 'À tester'}</span>
                 <span className="badges"><Pastille membre={membres.find((m) => m.id === r.ajoutee_par)} /><LogoType type={r.type} /></span>
                 {!r.photo && <span className="initiale" aria-hidden="true">{r.nom.trim()[0]?.toUpperCase()}</span>}
+                {aCompleter(r) && <span className="point-completer" aria-hidden="true">!</span>}
               </span>
               <span className="texte">
                 <strong>{r.nom}</strong>
-                {r.id === lecture ? <span className="lecture"><span className="petit">Lecture {r.type === 'insta' ? 'de la vidéo' : 'du site'}…</span><i /><i /></span> : <span className="petit">{resume(r)}</span>}
+                {r.id === lecture ? <span className="lecture"><span className="petit">Lecture {r.type === 'insta' ? 'de la vidéo' : 'du site'}…</span><i /><i /></span> : aCompleter(r) ? <span className="petit a-completer">À compléter</span> : <span className="petit">{resume(r)}</span>}
                 {!moiFait && autres.length > 0 && <span className="note">{autres.join(' et ')} l’{autres.length > 1 ? 'ont' : 'a'} déjà faite</span>}
               </span>
             </button>

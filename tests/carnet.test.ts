@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chercher, couleurDe, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -65,5 +65,13 @@ describe('ordre et catégories', () => {
     expect(l.slice(-2)).toEqual(['Apéro', 'Batch']);
     expect(l.filter((c) => c === 'Poulet')).toHaveLength(1);
     expect(toutesCategories([], ['Apéro', 'Poulet']).filter((c) => c === 'Apéro' || c === 'Poulet')).toEqual(['Poulet', 'Apéro']);
+  });
+});
+
+describe('aCompleter', () => {
+  it('ingrédients d’abord, puis étapes, sinon rien', () => {
+    expect(aCompleter({ ingredients: [], etapes: '' })).toBe('ingredients');
+    expect(aCompleter({ ingredients: parseIngredients('sel'), etapes: '  ' })).toBe('etapes');
+    expect(aCompleter({ ingredients: parseIngredients('sel'), etapes: 'Saler.' })).toBeNull();
   });
 });

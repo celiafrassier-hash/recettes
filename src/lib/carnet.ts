@@ -43,6 +43,12 @@ export function chercher(recettes: Recette[], q: string, categorie = ''): Recett
   });
 }
 
+// Recette à compléter à la main (rien trouvé dans la vidéo ou le site) : ce qui manque d'abord, sinon null.
+export function aCompleter(r: Pick<Recette, 'ingredients' | 'etapes'>): 'ingredients' | 'etapes' | null {
+  if (!r.ingredients.length) return 'ingredients';
+  return r.etapes.trim() ? null : 'etapes';
+}
+
 export function resume(r: Recette): string {
   const n = r.ingredients.length;
   if (!n) return r.type === 'insta' ? 'Vidéo Insta · ingrédients à ajouter' : r.type === 'web' ? 'Site web · ingrédients à ajouter' : 'Ingrédients à ajouter';

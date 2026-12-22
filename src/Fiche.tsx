@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LogoType, Pastille } from './Carnet';
 import { ChampIngredients, Personnes } from './Ingredients';
-import { couleurDe, deplacerVers, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
+import { aCompleter, couleurDe, deplacerVers, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
 import { parseIngredients } from './lib/ingredients';
 import { norm } from './lib/texte';
@@ -40,6 +40,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
   };
   const fait = (m: string) => statuts.some((s) => s.recette === r.id && s.membre === m && s.valeur === 'deja_faite');
   const auteur = membres.find((m) => m.id === r.ajoutee_par);
+  const manque = aCompleter(r);
   const etapes = r.etapes.split('\n').map((s) => s.trim()).filter(Boolean);
   const ajouterCat = (c: string) => {
     const nom = categories.find((x) => norm(x) === norm(c)) ?? c.trim(); // « apero » rejoint « Apéro » si elle existe
@@ -146,6 +147,14 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             </div>
           )}
 
+          {manque && edIng === null && edEtapes === null && (
+            <div className="bandeau-completer">
+              <strong>Recette à compléter</strong>
+              <p>{r.type === 'main' ? 'Il manque' : r.type === 'insta' ? 'La vidéo ne donnait pas' : 'Le site ne donnait pas'} {manque === 'ingredients' ? <>les ingrédients. Ajoute-les d'un trait (« 250 g ricotta, 1 paquet ravioles ») pour qu'ils aillent dans les courses.</> : 'les étapes. Ajoute-les ici.'}</p>
+              <button className="principal" onClick={() => (manque === 'ingredients' ? setEdIng(versTexte(r.ingredients, pers)) : setEdEtapes(r.etapes))}>Compléter la recette</button>
+            </div>
+          )}
+
           <section className="bloc">
             {edIng !== null ? (
               <>
@@ -162,9 +171,7 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
                   <ul className="ingredients" data-liste>
                     {r.ingredients.map((i, k) => <li key={k} data-ligne style={{ animationDelay: `${Math.min(k, 12) * 60}ms`, ...glIng.style(k) }}><Poignee nom={i.name} {...glIng.prendre(k)} /><span>{i.name}</span><span className="qte">{afficherQty(i.qty * pers, i.unit, i.name)}</span></li>)}
                   </ul>
-                ) : (
-                  <div className="alerte">Pas encore d'ingrédients. Ajoute-les d'un trait (« 250 g ricotta, 1 paquet ravioles ») pour qu'ils aillent dans la liste de courses.</div>
-                )}
+                ) : null}
                 <button className="pointilles" onClick={() => setEdIng(versTexte(r.ingredients, pers))}>+ Ajouter ou modifier</button>
               </>
             )}
