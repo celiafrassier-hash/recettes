@@ -4,7 +4,7 @@ import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
-import { JOURS, type AjLigne, type CaseLigne } from './lib/menu';
+import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
 import { libelleSemaine } from './lib/semaines';
 import { norm } from './lib/texte';
 import { Poignee, usePoignee } from './Poignee';
@@ -66,8 +66,8 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r);
   const retires = ajustements.filter((a) => a.retire);
   // Mêmes couleurs que dans le menu de la semaine.
-  const teintes = couleursSemaine([...cases].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
-  const libres = cases.filter((c) => c.plaisir && c.nom).sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir'));
+  const teintes = couleursSemaine(cases.flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
+  const libres = cases.filter((c) => c.plaisir && c.nom).sort((a, b) => a.jour - b.jour || parMoment(a.moment, b.moment));
   const parRayon = (Object.keys(RAYONS) as Rayon[]).map((ry) => ({ ry, lignes: lignes.filter((l) => l.rayon === ry).sort((a, b) => Number(a.coche) - Number(b.coche) || a.ordre - b.ordre || a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.lignes.length);
 
   // Glisser un article dans un autre rayon : Popote retient ce rayon pour cet aliment.
@@ -111,7 +111,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
       {libres.length > 0 && (
         <div className="rappel-libres">
           <strong>Repas sans recette</strong>
-          {libres.map((c) => <span key={`${c.jour}${c.moment}${c.plat}`}>{c.nom} · {JOURS[c.jour].toLowerCase()}. {c.moment}</span>)}
+          {libres.map((c) => <span key={`${c.jour}${c.moment}${c.plat}`}>{c.nom} · {JOURS[c.jour].toLowerCase()}. {nomMoment(c.moment)}</span>)}
           <span className="petit">Pense à ce qu'il te faut pour ces plats.</span>
         </div>
       )}

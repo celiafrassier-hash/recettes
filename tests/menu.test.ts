@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { reunir, toucher, type CaseLigne } from '../src/lib/menu';
+import { colonnes, momentDe, reunir, toucher, type CaseLigne } from '../src/lib/menu';
+import { couleursSemaine } from '../src/lib/carnet';
 
 const c = (o: Partial<CaseLigne>): CaseLigne => ({ semaine: '2026-11-02', jour: 0, moment: 'midi', plat: 0, recette: 'r1', plaisir: false, personnes: 1, ...o });
 
@@ -29,4 +30,23 @@ describe('repas sans recette', () => {
     expect(toucher(repas, { recette: 'plaisir', personnes: 1, nom: 'salade' })).toEqual({ action: 'poser', plat: 1 });
     expect(toucher(repas, { recette: 'plaisir', personnes: 1 })).toEqual({ action: 'poser', plat: 1 });
   });
+});
+
+describe('couleurs de la semaine', () => {
+  it('déplacer un repas ne change aucune couleur', () => {
+    const a = { id: 'a', couleur: '#CFE3D4' }, b = { id: 'b', couleur: '#CFE3D4' }; // même couleur au carnet
+    expect([...couleursSemaine([a, b])]).toEqual([...couleursSemaine([b, a])]);
+  });
+});
+
+describe('colonnes du menu', () => {
+  it('midi et soir seulement par défaut', () => expect(colonnes([], [])).toEqual(['midi', 'soir']));
+  it('choisies, dans l’ordre de la journée', () => expect(colonnes([], ['gouter', 'matin'])).toEqual(['matin', 'midi', 'gouter', 'soir']));
+  it('une colonne à soi va à la fin', () => expect(colonnes([], ['Encas', 'collation'])).toEqual(['collation', 'midi', 'soir', 'Encas']));
+  it('un nom déjà connu ne se double pas', () => {
+    expect(momentDe(' Gouter ', [])).toBe('gouter');
+    expect(momentDe('encas', ['Encas'])).toBe('Encas');
+    expect(momentDe('  Brunch  du  dimanche', [])).toBe('Brunch du dimanche');
+  });
+  it('un repas posé n’est jamais caché', () => expect(colonnes([c({ moment: 'gouter' })], [])).toEqual(['midi', 'gouter', 'soir']));
 });

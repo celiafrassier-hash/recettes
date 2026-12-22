@@ -9,7 +9,7 @@ import type { Rayon } from './lib/aliments';
 import { norm } from './lib/texte';
 import { couleurDe, couleursSemaine, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
 import { cleLien, extraireLien } from './lib/liens';
-import { JOURS_LONGS, reunir, toucher, type AjLigne, type CaseLigne, type Choix, type Moment } from './lib/menu';
+import { colonnes, JOURS_LONGS, nomMoment, reunir, toucher, type AjLigne, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { reduire } from './lib/photo';
 import { cleSemaine, lundiDe, semaineParDefaut } from './lib/semaines';
 import { supabase } from './lib/supabase';
@@ -248,13 +248,16 @@ export default function App() {
     if (r && !r.ingredients.length) setDemande(r.id);
   }
 
-  // Repas glissé sur un autre jour : il y va, ou rejoint le repas déjà posé là.
+  // Repas (ou un seul de ses plats) glissé sur un autre jour : il y va, ou rejoint le repas déjà posé là.
   // Affiché tout de suite, enregistré ensuite ; remis en place si le réseau refuse.
-  function deplacer(de: { jour: number; moment: Moment }, vers: { jour: number; moment: Moment }) {
+  function deplacer(de: { jour: number; moment: Moment }, vers: { jour: number; moment: Moment }, plat?: number) {
     const du = (p: typeof de) => (x: CaseLigne) => x.semaine === sem && x.jour === p.jour && x.moment === p.moment;
-    const depart = d!.cases.filter(du(de)), arrivee = d!.cases.filter(du(vers));
-    const lignes = reunir(depart, arrivee, vers.jour, vers.moment);
-    const sans = (c: CaseLigne[]) => c.filter((y) => !du(de)(y) && !du(vers)(y));
+    const part = (x: CaseLigne) => du(de)(x) && (plat === undefined || x.plat === plat);
+    const depart = d!.cases.filter(part), arrivee = d!.cases.filter(du(vers));
+    // La note est celle du repas : elle reste avec les plats qui restent.
+    const reste = d!.cases.some((x) => du(de)(x) && !part(x));
+    const lignes = reunir(reste ? depart.map((c) => ({ ...c, note: null })) : depart, arrivee, vers.jour, vers.moment);
+    const sans = (c: CaseLigne[]) => c.filter((y) => !part(y) && !du(vers)(y));
     maj((x) => ({ ...x, cases: [...sans(x.cases), ...lignes] }));
     // Un déplacement à la fois : le suivant ne doit pas doubler celui qui s'enregistre encore.
     return (envois.current = envois.current.then(async () => {
@@ -264,7 +267,7 @@ export default function App() {
         maj((x) => ({ ...x, cases: [...sans(x.cases), ...depart, ...arrivee] }));
         return setMessage(ERREUR);
       }
-      const { error: e2 } = await supabase.from('case_menu').delete().match({ semaine: sem, jour: de.jour, moment: de.moment });
+      const { error: e2 } = await supabase.from('case_menu').delete().match({ semaine: sem, jour: de.jour, moment: de.moment, ...(plat === undefined ? {} : { plat }) });
       if (e2) {
         maj((x) => ({ ...x, cases: [...x.cases, ...depart] }));
         setMessage(ERREUR);
@@ -359,8 +362,8 @@ export default function App() {
   const jourAuj = (auj.getDay() + 6) % 7;
   // Mêmes couleurs que dans le menu de la semaine.
   const casesAuj = (d?.cases ?? []).filter((x) => x.semaine === cleSemaine(lundiDe(auj)));
-  const teintes = couleursSemaine([...casesAuj].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
-  const repas = (['midi', 'soir'] as Moment[]).map((moment) => {
+  const teintes = couleursSemaine(casesAuj.flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
+  const repas = colonnes(casesAuj.filter((x) => x.jour === jourAuj), []).map((moment) => {
     const plats = (d?.cases ?? []).filter((x) => x.semaine === cleSemaine(lundiDe(auj)) && x.jour === jourAuj && x.moment === moment).sort((x, y) => x.plat - y.plat);
     const noms = plats.map((x) => (x.plaisir ? x.nom ?? 'Plaisir · on improvise' : recettes.find((y) => y.id === x.recette)?.nom)).filter(Boolean);
     const c = plats[0];
@@ -372,7 +375,7 @@ export default function App() {
   return (
     <main className="page">
       <header className="entete">
-        <span className="surtitre">{moi ? `Bonjour ${moi.prenom}` : 'Le carnet de recettes'}</span>
+        <img src="./icone-192.png" alt="" width="44" height="44" />
         <h1>{session && moi ? titre : 'Popote'}</h1>
       </header>
 
@@ -399,7 +402,7 @@ export default function App() {
                   <button key={moment} onClick={() => (r ? setOuverte({ id: r.id }) : setOnglet('menu'))}>
                     <span className="pave" style={{ background: c?.plaisir ? '#F6E7C8' : r ? teintes.get(r.id) ?? couleurDe(r) : 'rgba(255,255,255,0.12)' }} />
                     <span>
-                      <span className="quand">{moment === 'midi' ? 'Ce midi' : 'Ce soir'}</span>
+                      <span className="quand">{moment === 'midi' ? 'Ce midi' : moment === 'soir' ? 'Ce soir' : <span className="nom-colonne">{nomMoment(moment)}</span>}</span>
                       <span className="quoi">{noms || 'Rien de prévu'}{c?.note ? ` · ${c.note}` : ''}</span>
                     </span>
                   </button>

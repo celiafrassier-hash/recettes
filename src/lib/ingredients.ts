@@ -5,7 +5,7 @@ export type Ingredient = { name: string; qty: number; unit: string };
 
 const UNITS: Record<string, [string, number]> = {
   kg: ['g', 1000], g: ['g', 1], gr: ['g', 1], gramme: ['g', 1],
-  l: ['cl', 100], litre: ['cl', 100], dl: ['cl', 10], cl: ['cl', 1], ml: ['cl', 0.1], oz: ['cl', 3],
+  l: ['cl', 100], litre: ['cl', 100], dl: ['cl', 10], cl: ['cl', 1], ml: ['cl', 0.1], 'fl oz': ['cl', 3], oz: ['g', 28],
   'c. à soupe': ['càs', 1], 'c à soupe': ['càs', 1], 'cuillère à soupe': ['càs', 1], 'cuillere a soupe': ['càs', 1], càs: ['càs', 1], cas: ['càs', 1], cs: ['càs', 1], 'cuillères à soupe': ['càs', 1], 'c à s': ['càs', 1], 'c. à s.': ['càs', 1],
   'c. à café': ['càc', 1], 'c à café': ['càc', 1], 'cuillère à café': ['càc', 1], 'cuillere a cafe': ['càc', 1], càc: ['càc', 1], cac: ['càc', 1], cc: ['càc', 1], 'cuillères à café': ['càc', 1], 'c à c': ['càc', 1], 'c. à c.': ['càc', 1],
   pincée: ['pincée', 1], pincee: ['pincée', 1], paquet: ['paquet', 1], sachet: ['sachet', 1], boîte: ['boîte', 1], boite: ['boîte', 1],
@@ -15,6 +15,9 @@ const UNITS: Record<string, [string, number]> = {
   poignée: ['poignée', 1], noisette: ['noisette', 1], bouquet: ['bouquet', 1], brique: ['brique', 1], morceau: ['morceau', 1], feuille: ['feuille', 1],
   pinch: ['pincée', 1], clove: ['gousse', 1], slice: ['tranche', 1], can: ['boîte', 1], bunch: ['botte', 1],
 };
+// « oz » est un poids (225 g de poulet), sauf pour un liquide ; « cup » est un volume, plus parlant en grammes pour ces aliments secs.
+const LIQUIDE = /\b(jus|sirop|lait|crème|eau|huile|sauce|vin|vinaigre|bouillon|rhum|vodka|gin|tequila|bière|café|thé)(?![\p{L}])/iu;
+const G_PAR_CUP: [RegExp, number][] = [[/^farine/i, 125], [/^sucre glace/i, 120], [/^sucre/i, 200], [/^riz/i, 185], [/^beurre(?! de)/i, 225], [/^flocons? d.avoine/i, 90], [/^(parmesan|cheddar|mozzarella|emmental|gruyère)/i, 110], [/^pépites de chocolat/i, 170]];
 const esc = (u: string) => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNIT_RE = new RegExp(
   '^(' + Object.keys(UNITS).sort((a, b) => b.length - a.length).map(esc).join('|') + ')(s|x)?(?![\\p{L}])\\.?\\s*',
@@ -42,6 +45,7 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
   line = line.replace(/\s*,?\s+dilu[ée]e?s?\s+dans\b.*$/i, '');
   let qty = 0;
   let unit = '';
+  let mesure = '';
   const m = line.match(NUM_RE);
   if (m) {
     qty = toNum(m[1]);
@@ -62,7 +66,8 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
     // « 2 noisettes » : sans rien derrière, c'est l'aliment, pas l'unité.
     if (u && !line.slice(u[0].length).replace(/^(?:de|des|d['’])\s*/i, '').trim()) u = null;
     if (u) {
-      const [base, factor] = UNITS[u[1].toLowerCase()];
+      mesure = u[1].toLowerCase();
+      const [base, factor] = UNITS[mesure];
       unit = base;
       qty *= factor;
       line = line.slice(u[0].length);
@@ -73,6 +78,9 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
   const brut = line.replace(/^(?:(?:de|des)\s+|d['’]\s*)/i, '').trim();
   const name = traduire(brut) ?? orthographe(brut);
   if (!name) return null;
+  if (mesure === 'oz' && LIQUIDE.test(name)) [qty, unit] = [(qty / 28) * 3, 'cl'];
+  const cup = mesure === 'cup' && G_PAR_CUP.find(([re]) => re.test(name));
+  if (cup) [qty, unit] = [(qty / 24) * cup[1], 'g'];
   return { name, qty: qty / (pour || 1), unit };
 }
 

@@ -47,7 +47,10 @@ describe('découpage des ingrédients', () => {
 describe('dictionnaire à l’import', () => {
   it('traduit l’anglais, garde le français', () => {
     expect(parseLine('2 tbsp maple syrup')).toEqual({ name: "sirop d'érable", qty: 2, unit: 'càs' });
-    expect(parseLine('1 cup of flour')).toEqual({ name: 'farine', qty: 24, unit: 'cl' });
+    expect(parseLine('1 cup of flour')).toEqual({ name: 'farine', qty: 125, unit: 'g' });
+    expect(parseLine('8 oz chicken')).toMatchObject({ qty: 224, unit: 'g' });
+    expect(parseLine('2 fl oz milk')).toMatchObject({ qty: 6, unit: 'cl' });
+    expect(parseLine('1 cup milk')).toMatchObject({ qty: 24, unit: 'cl' });
     expect(parseLine('juice of 1 lime')?.name).toBe('juice of 1 lime'); // forme non reconnue : laissée telle quelle
     expect(parseLine('1 oz fresh lime juice')?.name).toBe('jus de citron vert');
     expect(parseLine('2 large ripe avocados')).toEqual({ name: 'avocat', qty: 2, unit: 'pièce' });

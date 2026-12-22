@@ -1,5 +1,23 @@
+import { norm } from './texte';
+
 // Lignes Supabase du menu et des courses (voir supabase/menu.sql). `semaine` = lundi au format AAAA-MM-JJ.
-export type Moment = 'midi' | 'soir';
+// Une colonne du menu : une de MOMENTS, ou un nom écrit à la main (« Encas »), gardé tel quel dans le repas.
+export type Moment = string;
+export const MOMENTS: Moment[] = ['matin', 'collation', 'midi', 'gouter', 'apero', 'soir'];
+const NOMS: Record<Moment, string> = { matin: 'petit déj', collation: 'collation', midi: 'midi', gouter: 'goûter', apero: 'apéro', soir: 'soir' };
+export const nomMoment = (m: Moment) => NOMS[m] ?? m;
+export const fixe = (m: Moment) => m === 'midi' || m === 'soir';
+export const MAX_COLONNES = 4; // au-delà, les noms des plats ne tiennent plus sur un téléphone
+// Ordre de la journée ; les colonnes écrites à la main vont à la fin.
+export const parMoment = (a: Moment, b: Moment) => ((MOMENTS.indexOf(a) + 1) || 99) - ((MOMENTS.indexOf(b) + 1) || 99) || a.localeCompare(b);
+// Colonnes affichées : midi et soir toujours, les autres si on les a choisies ou si un repas y est posé (jamais caché).
+export const colonnes = (cases: Pick<CaseLigne, 'moment'>[], choisies: Moment[]): Moment[] =>
+  [...new Set(['midi', 'soir', ...choisies, ...cases.map((c) => c.moment)])].sort(parMoment);
+// Nom écrit à la main : « Goûter » ou « gouter » redonne la colonne qui existe déjà.
+export const momentDe = (texte: string, connus: Moment[]): Moment => {
+  const nom = texte.trim().replace(/\s+/g, ' ');
+  return [...MOMENTS, ...connus].find((m) => norm(nomMoment(m)) === norm(nom)) ?? nom;
+};
 export type CaseLigne = { semaine: string; jour: number; moment: Moment; plat: number; recette: string | null; plaisir: boolean; personnes: number; note?: string | null; nom?: string | null };
 export type AjLigne = { semaine: string; cle: string; coche: boolean; retire: boolean; qty: number | null; ajoute: boolean; nom: string | null; unite: string | null };
 // `nom` : repas écrit à la main (« haricots patates »), seulement avec 'plaisir'.

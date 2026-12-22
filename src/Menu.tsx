@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Categories } from './Carnet';
 import { ZoneFautes } from './ZoneFautes';
 import { chercher, couleurDe, couleursSemaine, type Recette } from './lib/carnet';
-import { JOURS, JOURS_LONGS, type CaseLigne, type Choix, type Moment } from './lib/menu';
+import { colonnes, fixe, JOURS, JOURS_LONGS, MAX_COLONNES, momentDe, MOMENTS, nomMoment, parMoment, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { libelleSemaine, lundiDe } from './lib/semaines';
 import { useDescendre } from './Poignee';
 
@@ -14,7 +14,7 @@ type Props = {
   toucherCase: (jour: number, moment: Moment, c?: Choix) => void;
   noter: (jour: number, moment: Moment, note: string) => Promise<void>;
   enlever: (jour: number, moment: Moment, plat?: number) => Promise<void>;
-  deplacer: (de: Place, vers: Place) => Promise<void>;
+  deplacer: (de: Place, vers: Place, plat?: number) => Promise<void>;
   demande: Recette | null; ajouterIngredients: () => void; plusTard: () => void;
 };
 // Repas tenu du doigt : `leve` après l'appui long, puis il suit le doigt jusqu'à la case `cible`.
@@ -24,6 +24,8 @@ type Tenu = Place & { el: HTMLElement; x0: number; y0: number; dx: number; dy: n
 
 const BEIGE = '#F6E7C8';
 const APPUI_LONG = 350; // ms
+const COLONNES = 'popote-colonnes'; // en plus de midi et soir : choix gardé dans ce téléphone
+const lireColonnes = (): Moment[] => { try { return JSON.parse(localStorage.getItem(COLONNES) || '[]'); } catch { return []; } };
 const memePlace = (a: Place | null, b: Place) => !!a && a.jour === b.jour && a.moment === b.moment;
 
 export function nomSemaine(lundi: Date): string {
@@ -35,7 +37,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
   const passee = semaine < lundiDe(new Date());
   const nom = (id: string | null) => recettes.find((r) => r.id === id);
   // Dans la semaine, deux recettes différentes n'ont jamais la même couleur.
-  const teintes = couleursSemaine([...cases].sort((a, b) => a.jour - b.jour || Number(a.moment === 'soir') - Number(b.moment === 'soir') || a.plat - b.plat).flatMap((c) => nom(c.recette) ?? []));
+  const teintes = couleursSemaine(cases.flatMap((c) => nom(c.recette) ?? []));
   const teinte = (r: Recette) => teintes.get(r.id) ?? couleurDe(r);
   // Recettes déjà au menu cette semaine d'abord, puis le reste du carnet par ordre alphabétique.
   const auMenu = new Set(cases.map((c) => c.recette));
@@ -48,8 +50,20 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
   const repasDe = (p: Place) => cases.filter((x) => x.jour === p.jour && x.moment === p.moment).sort((a, b) => a.plat - b.plat);
   const nomPlat = (c: CaseLigne) => (c.plaisir ? (c.nom ? `✎ ${c.nom}` : 'Plaisir') : nom(c.recette)?.nom ?? '') + (c.personnes > 1 ? ` · ${c.personnes} pers.` : '');
   const plats = ouvert ? repasDe(ouvert) : [];
+  const couleurPlat = (c: CaseLigne) => { const r = nom(c.recette); return c.plaisir ? BEIGE : r ? teinte(r) : undefined; };
+  // Repas dont les plats sont séparés (appui long puis lâcher) : on en glisse un, ou on le supprime avec sa croix.
+  const [separe, setSepare] = useState<(Place & { b: DOMRect }) | null>(null);
+  const [vise, setVise] = useState<Place | null>(null);
+  const [choisies, setChoisies] = useState(lireColonnes);
+  const [optionCols, setOptionCols] = useState(false);
+  const cols = colonnes(cases, choisies);
+  const basculerCol = (m: Moment) => {
+    const x = choisies.includes(m) ? choisies.filter((c) => c !== m) : [...choisies, m];
+    setChoisies(x);
+    try { localStorage.setItem(COLONNES, JSON.stringify(x)); } catch { /* stockage bloqué : la colonne tient jusqu'à la fermeture */ }
+  };
 
-  // Appui long : ouvre le repas. Appui long puis glisser : le déplace (il rejoint le repas où on le lâche).
+  // Appui long : sépare les plats. Appui long puis glisser : le déplace (il rejoint le repas où on le lâche).
   // Le suivi du doigt reste hors de React : seule la case bouge, le menu ne se redessine que si la case visée change.
   const geste = useRef<Tenu | null>(null);
   const [tenu, setTenu] = useState<{ de: Place; cible: Place | null } | null>(null);
@@ -89,7 +103,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
       minuteur.current = window.setTimeout(() => {
         t.leve = sansClic.current = true;
         t.zones = [...grille.current!.querySelectorAll<HTMLElement>('[data-jour]')].filter((c) => c !== el)
-          .map((c) => ({ p: { jour: Number(c.dataset.jour), moment: c.dataset.moment as Moment }, b: c.getBoundingClientRect() }));
+          .map((c) => ({ p: { jour: Number(c.dataset.jour), moment: c.dataset.moment! }, b: c.getBoundingClientRect() }));
         try { el.setPointerCapture(id); } catch { /* doigt déjà levé */ }
         navigator.vibrate?.(15);
         setTenu({ de: p, cible: null });
@@ -109,7 +123,7 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
     onPointerUp: () => {
       const t = geste.current;
       if (t?.leve) {
-        if (Math.hypot(t.dx, t.dy) < 12) setOuvert(p);
+        if (Math.hypot(t.dx, t.dy) < 12) { t.el.style.translate = ''; setSepare({ ...p, b: t.el.getBoundingClientRect() }); }
         else if (t.cible) { atterrir(t, t.cible); deplacer(p, t.cible.p); }
       }
       lacher();
@@ -149,14 +163,17 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
           ) : (
             <button className="principal plein choisir" onClick={() => setFeuille('rangee')}>+ Choisir une recette</button>
           )}
-          <span className="petit centre">{choix ? 'Touche les repas où tu la manges' : 'Reste appuyée sur un repas pour le modifier ou le glisser ailleurs'}</span>
+          <span className="petit centre">{choix ? 'Touche les repas où tu la manges' : 'Touche un repas pour l’ouvrir. Reste appuyée pour séparer ses plats, les déplacer ou les supprimer.'}</span>
         </div>
       )}
 
-      <div className="grille-menu" ref={grille}>
-        <span />
-        <span className="petit centre">Midi</span>
-        <span className="petit centre">Soir</span>
+      <div className={cols.length > 3 ? 'grille-menu serre' : 'grille-menu'} ref={grille} style={{ gridTemplateColumns: `44px repeat(${cols.length}, minmax(0, 1fr))` }}>
+        {passee ? <span /> : (
+          <button className="option-colonnes" aria-label="Choisir les colonnes du menu" onClick={() => setOptionCols(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 5h10M18 5h3M3 12h3M11 12h10M3 19h10M18 19h3" /><circle cx="15.5" cy="5" r="2.5" /><circle cx="8.5" cy="12" r="2.5" /><circle cx="15.5" cy="19" r="2.5" /></svg>
+          </button>
+        )}
+        {cols.map((m) => <span key={m} className="petit centre nom-colonne">{nomMoment(m)}</span>)}
         {JOURS.map((j, jour) => {
           const date = new Date(semaine);
           date.setDate(date.getDate() + jour);
@@ -165,19 +182,18 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
           return (
           <div key={j} className={['jour', auj && 'auj', passe && 'passe'].filter(Boolean).join(' ')}>
             <span className="nom-jour">{j}<span className="date-jour">{date.getDate()}</span></span>
-            {(['midi', 'soir'] as Moment[]).map((moment) => {
+            {cols.map((moment) => {
               const p = { jour, moment };
               const repas = repasDe(p);
               const c = repas[0];
-              const r = c && nom(c.recette);
               const texte = repas.map(nomPlat).join(' + ');
               const souleve = !!tenu && memePlace(tenu.de, p);
-              const vise = !!tenu && !souleve && memePlace(tenu.cible, p);
+              const visee = (!!tenu && !souleve && memePlace(tenu.cible, p)) || memePlace(vise, p);
               return (
-                <button key={moment} className={['case', c && 'pleine', souleve && 'souleve', vise && 'visee'].filter(Boolean).join(' ')}
+                <button key={moment} className={['case', c && 'pleine', souleve && 'souleve', visee && 'visee', separe && memePlace(separe, p) && 'separee'].filter(Boolean).join(' ')}
                   disabled={passee} data-jour={jour} data-moment={moment}
-                  style={{ background: c?.plaisir ? BEIGE : r ? teinte(r) : undefined }}
-                  aria-label={`${j} ${moment} : ${texte || 'vide'}${c?.note ? ', ' + c.note : ''}`}
+                  style={{ background: c && couleurPlat(c) }}
+                  aria-label={`${j} ${nomMoment(moment)} : ${texte || 'vide'}${c?.note ? ', ' + c.note : ''}`}
                   {...(c && !passee ? gestes(p) : {})}
                   onClick={() => {
                     if (sansClic.current) { sansClic.current = false; return; }
@@ -197,11 +213,22 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
       </div>
 
       {ouvert && plats.length > 0 && (
-        <FeuilleRepas key={`${ouvert.jour}${ouvert.moment}`} titre={`${JOURS_LONGS[ouvert.jour]} ${ouvert.moment}`} plats={plats} nomPlat={nomPlat}
+        <FeuilleRepas key={`${ouvert.jour}${ouvert.moment}`} titre={`${JOURS_LONGS[ouvert.jour]} ${nomMoment(ouvert.moment)}`} plats={plats} nomPlat={nomPlat}
           ajouter={() => setFeuille(ouvert)}
           retirer={(plat) => enlever(ouvert.jour, ouvert.moment, plat)}
           supprimer={() => { enlever(ouvert.jour, ouvert.moment); setOuvert(null); }}
           fermer={(note) => { if (note !== (plats[0].note ?? '')) noter(ouvert.jour, ouvert.moment, note); setOuvert(null); }} />
+      )}
+
+      {separe && repasDe(separe).length > 0 && (
+        <PlatsSepares de={separe} plats={repasDe(separe)} nomPlat={nomPlat} couleur={couleurPlat} viser={setVise}
+          retirer={(plat) => enlever(separe.jour, separe.moment, plat)}
+          deplacer={(vers, plat) => deplacer(separe, vers, plat)}
+          fermer={() => { setSepare(null); setVise(null); }} />
+      )}
+
+      {optionCols && (
+        <FeuilleColonnes choisies={choisies} occupees={cases.map((c) => c.moment)} basculer={basculerCol} fermer={() => setOptionCols(false)} />
       )}
 
       {feuille && (
@@ -213,6 +240,98 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
             setFeuille(null);
           }} fermer={() => setFeuille(null)} />
       )}
+    </div>
+  );
+}
+
+// Plats d'un repas posés côte à côte, au-dessus de sa case : en glisser un vers un autre repas, ou × pour le supprimer.
+function PlatsSepares({ de, plats, nomPlat, couleur, viser, retirer, deplacer, fermer }: {
+  de: Place & { b: DOMRect }; plats: CaseLigne[]; nomPlat: (c: CaseLigne) => string; couleur: (c: CaseLigne) => string | undefined;
+  viser: (p: Place | null) => void; retirer: (plat: number) => void; deplacer: (vers: Place, plat: number) => void; fermer: () => void;
+}) {
+  const geste = useRef<{ plat: number; x: number; y: number; zones: Zone[]; cible: Place | null } | null>(null);
+  const [glisse, setGlisse] = useState<number | null>(null);
+  const finir = (e: React.PointerEvent<HTMLElement>) => {
+    const g = geste.current;
+    if (!g) return;
+    geste.current = null;
+    e.currentTarget.style.translate = '';
+    setGlisse(null);
+    viser(null);
+    if (e.type === 'pointerup' && g.cible) { deplacer(g.cible, g.plat); fermer(); }
+  };
+  const largeur = Math.min(innerWidth - 24, plats.length * 150 - 10);
+  return (
+    <div className={glisse === null ? 'voile-plats' : 'voile-plats glisse'} onClick={(e) => e.target === e.currentTarget && fermer()}>
+      <div className="plats-separes" role="group" aria-label="Plats du repas" style={{ width: largeur, left: Math.max(12, Math.min(de.b.left, innerWidth - 12 - largeur)), top: Math.max(12, Math.min(de.b.top - 6, innerHeight - 200)) }}>
+        {plats.map((c) => (
+          <div key={c.plat} className={glisse === c.plat ? 'plat-separe tenu' : 'plat-separe'} style={{ background: couleur(c) }}
+            onPointerDown={(e) => {
+              if (e.button || geste.current) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const zones = [...document.querySelectorAll<HTMLElement>('.grille-menu [data-jour]')]
+                .map((x) => ({ p: { jour: Number(x.dataset.jour), moment: x.dataset.moment! }, b: x.getBoundingClientRect() })).filter((z) => !memePlace(z.p, de));
+              geste.current = { plat: c.plat, x: e.clientX, y: e.clientY, zones, cible: null };
+              setGlisse(c.plat);
+            }}
+            onPointerMove={(e) => {
+              const g = geste.current;
+              if (!g) return;
+              e.currentTarget.style.translate = `${e.clientX - g.x}px ${e.clientY - g.y}px`;
+              const cible = g.zones.find(({ b }) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom)?.p ?? null;
+              if (cible !== g.cible) { g.cible = cible; viser(cible); }
+            }}
+            onPointerUp={finir} onPointerCancel={finir} onContextMenu={(e) => e.preventDefault()}>
+            {nomPlat(c)}
+            <button aria-label={`Supprimer ${nomPlat(c)} de ce repas`} onPointerDown={(e) => e.stopPropagation()} onClick={() => { retirer(c.plat); if (plats.length === 1) fermer(); }}>×</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Colonnes en plus de midi et soir : des idées, ou un nom à soi.
+function FeuilleColonnes({ choisies, occupees, basculer, fermer }: { choisies: Moment[]; occupees: Moment[]; basculer: (m: Moment) => void; fermer: () => void }) {
+  const { part, partir, tirer, style } = useDescendre(fermer);
+  const [autre, setAutre] = useState<string | null>(null);
+  const actives = [...new Set([...choisies, ...occupees])].filter((m) => !fixe(m));
+  const plein = actives.length >= MAX_COLONNES - 2;
+  const lignes = [...new Set([...MOMENTS.filter((m) => !fixe(m)), ...actives])].sort(parMoment);
+  const ajouter = (e: React.FormEvent) => {
+    e.preventDefault();
+    const m = momentDe(autre ?? '', actives);
+    if (!m) return;
+    if (!fixe(m) && !actives.includes(m)) basculer(m);
+    setAutre(null);
+  };
+  return (
+    <div className={part ? 'voile part' : 'voile'} onClick={partir}>
+      <div role="dialog" aria-label="Colonnes du menu" className="feuille repas" onClick={(e) => e.stopPropagation()} style={style}>
+        <div className="haut-choix" {...tirer}><span className="poignee-feuille" aria-hidden="true" /></div>
+        <h2>Colonnes du menu</h2>
+        <span className="petit" role="status">{plein ? 'Maximum atteint. Éteins une colonne pour en mettre une autre.' : `En plus de midi et soir, ${MAX_COLONNES - 2} colonnes au maximum.`}</span>
+        <div className="liste-qui">
+          {lignes.map((m) => {
+            const occupee = occupees.includes(m), oui = actives.includes(m);
+            return (
+              <button key={m} role="switch" aria-checked={oui} disabled={occupee || (plein && !oui)} onClick={() => basculer(m)}>
+                <span className="nom-colonne">{nomMoment(m)}{occupee && <span className="petit">Des repas y sont posés cette semaine</span>}</span><span className="interrupteur" aria-hidden="true" />
+              </button>
+            );
+          })}
+          {autre === null && (
+            <button disabled={plein} onClick={() => setAutre('')}><span>Autre…</span><span className="trois-points" aria-hidden="true">•••</span></button>
+          )}
+        </div>
+        {autre !== null && (
+          <form className="nouvelle-cat" onSubmit={ajouter}>
+            <ZoneFautes texte={autre} setTexte={setAutre} placeholder="Brunch, encas…" aria-label="Nom de la nouvelle colonne" maxLength={14} autoFocus />
+            <button className="principal">Ajouter</button>
+          </form>
+        )}
+        <button className="secondaire ajout-plat" onClick={partir}>OK</button>
+      </div>
     </div>
   );
 }
@@ -245,7 +364,7 @@ function FeuilleRepas({ titre, plats, nomPlat, ajouter, retirer, supprimer, ferm
           <label className="champ"><span>Une note</span>
             <ZoneFautes aria-label="Une note" texte={note} setTexte={setNote} placeholder="+ 200 g haricots verts (va dans les courses)" maxLength={200} /></label>
         </form>
-        <p className="petit">Pour le changer de jour : reste appuyée sur le repas et glisse-le. Sur un repas déjà posé, les deux se réunissent.</p>
+        <p className="petit">Pour changer un plat de jour : dans le menu, reste appuyée sur le repas. Ses plats se séparent, glisse celui que tu veux.</p>
         <button className="lien-bouton rouge" onClick={supprimer}>Supprimer le repas</button>
       </div>
     </div>

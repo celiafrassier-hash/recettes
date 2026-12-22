@@ -37,10 +37,11 @@ export function couleurDe(r: Pick<Recette, 'id' | 'couleur'>): string {
 
 // Couleurs d'une semaine de menu : une même recette garde sa couleur, deux recettes différentes n'ont jamais la même
 // (tant qu'il y en a moins que de couleurs). Chacune garde sa couleur du carnet si elle est libre.
+// Triées par identifiant, pas par jour : déplacer un repas ne change aucune couleur.
 export function couleursSemaine(recettes: Pick<Recette, 'id' | 'couleur'>[]): Map<string, string> {
   const res = new Map<string, string>();
   const prises = new Set<string>();
-  for (const r of recettes) {
+  for (const r of [...recettes].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (res.has(r.id)) continue;
     const propre = couleurDe(r);
     const c = !prises.has(propre) ? propre : COULEURS.find((x) => !prises.has(x)) ?? propre;
