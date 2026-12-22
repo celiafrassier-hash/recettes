@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { LogoType, Pastille } from './Carnet';
+import { Feuille, LogoType, Pastille } from './Carnet';
 import { ChampIngredients, Personnes } from './Ingredients';
-import { aCompleter, categoriesProposees, couleurDe, deplacerVers, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
+import { aCompleter, categoriesProposees, couleurDe, deplacerVers, deSaisonDans, oubliesDans, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
+import { deSaison } from './lib/aliments';
 import { parseIngredients } from './lib/ingredients';
 import { norm } from './lib/texte';
 import { Poignee, useDescendre, usePoignee } from './Poignee';
@@ -48,6 +49,10 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
     setNouvCat(null);
   };
   const proposees = categoriesProposees(r).filter((c) => !r.categories.includes(c));
+  const mois = new Date().getMonth() + 1;
+  const saison = deSaisonDans(r, mois);
+  const oublies = oubliesDans(r);
+  const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const basculerCat = (c: string) => modifier({ categories: r.categories.includes(c) ? r.categories.filter((x) => x !== c) : [...r.categories, c] });
   const fermerCat = () => {
     setPanneauCat(false);
@@ -169,12 +174,22 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
               </>
             ) : (
               <>
+                {saison.length > 0 && (
+                  <div className="bandeau-saison"><span className="rond"><Feuille /></span><span><b>De saison en {NOMS_MOIS[mois - 1]} :</b> {saison.join(', ')}</span></div>
+                )}
                 <div className="ligne-titre"><h3>Ingrédients</h3>{r.ingredients.length > 0 && <Personnes n={pers} setN={setPers} />}</div>
                 {r.ingredients.length ? (
                   <ul className="ingredients" data-liste>
-                    {r.ingredients.map((i, k) => <li key={k} data-ligne style={{ animationDelay: `${Math.min(k, 12) * 60}ms`, ...glIng.style(k) }}><Poignee nom={i.name} {...glIng.prendre(k)} /><span>{i.name}</span><span className="qte">{afficherQty(i.qty * pers, i.unit, i.name)}</span></li>)}
+                    {r.ingredients.map((i, k) => <li key={k} data-ligne style={{ animationDelay: `${Math.min(k, 12) * 60}ms`, ...glIng.style(k) }}><Poignee nom={i.name} {...glIng.prendre(k)} /><span>{i.name}{deSaison(i.name, mois) && <span className="vert" aria-label=" de saison"><Feuille /></span>}</span><span className="qte">{afficherQty(i.qty * pers, i.unit, i.name)}</span></li>)}
                   </ul>
                 ) : null}
+                {oublies.length > 0 && (
+                  <div className="oublies">
+                    <span>Les étapes parlent aussi de :</span>
+                    <div>{oublies.map((n) => <button key={n} aria-label={`Ajouter ${n} aux ingrédients`} onClick={() => modifier({ ingredients: [...r.ingredients, { name: n, qty: 0, unit: '' }] })}>+ {n}</button>)}</div>
+                    <span className="petit">Touche pour l'ajouter aux ingrédients (et aux courses).</span>
+                  </div>
+                )}
                 <button className="pointilles" onClick={() => setEdIng(versTexte(r.ingredients, pers))}>+ Ajouter ou modifier</button>
               </>
             )}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { norm } from './lib/texte';
-import { CATEGORIES, chercher, aCompleter, couleurDe, resume, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
+import { CATEGORIES, chercher, aCompleter, couleurDe, deSaisonDans, resume, toutesCategories, type Membre, type Recette, type Statut } from './lib/carnet';
 
 export function LogoType({ type }: { type: Recette['type'] }) {
   const label = { insta: 'Vidéo Instagram', web: "Recette d'un site web", main: 'Recette écrite à la main' }[type];
@@ -21,9 +21,15 @@ export function Pastille({ membre }: { membre?: Membre }) {
 }
 
 // Catégories en boutons : fermé, les 5 plus utilisées (plus celle choisie) tiennent sur 2 lignes ; « Toutes » déplie le reste.
-export function Categories({ recettes, categories, cat, setCat, creerCategorie, supprimerCategorie }: {
+// Petite feuille verte : de saison.
+export function Feuille() {
+  return <svg className="feuille-saison" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15" /><path d="M5 19l7-7" /></svg>;
+}
+
+export function Categories({ recettes, categories, cat, setCat, creerCategorie, supprimerCategorie, avant }: {
   recettes: Recette[]; categories: string[]; cat: string; setCat: (c: string) => void;
   creerCategorie?: (nom: string) => void; supprimerCategorie?: (nom: string) => void;
+  avant?: React.ReactNode; // filtres qui ne sont pas des catégories (« De saison »), posés en tête
 }) {
   const [toutes, setToutes] = useState(false);
   const [nouvCat, setNouvCat] = useState<string | null>(null);
@@ -33,7 +39,8 @@ export function Categories({ recettes, categories, cat, setCat, creerCategorie, 
   const listeCats = toutesCategories(recettes, categories);
   const compte = (c: string) => recettes.filter((r) => r.categories.includes(c)).length;
   const top = [...listeCats].sort((a, b) => compte(b) - compte(a)).slice(0, 5);
-  const visibles = toutes ? listeCats : cat && !top.includes(cat) ? [cat, ...top.slice(0, 4)] : top;
+  // Rangée : les 5 plus utilisées. Liste complète : ordre alphabétique.
+  const visibles = toutes ? [...listeCats].sort((a, b) => a.localeCompare(b, 'fr')) : cat && !top.includes(cat) ? [cat, ...top.slice(0, 4)] : top;
   const creer = (e: React.FormEvent) => {
     e.preventDefault();
     const nom = nouvCat?.trim();
@@ -70,6 +77,7 @@ export function Categories({ recettes, categories, cat, setCat, creerCategorie, 
   }
   return (
       <div className="categories enveloppe">
+        {avant}
         {visibles.map((c) => (
           <button key={c} aria-pressed={cat === c} onClick={() => setCat(cat === c ? '' : c)}>{c}</button>
         ))}
@@ -97,9 +105,17 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
   const [cat, setCat] = useState('');
   // Onglets « où en est la recette », à combiner avec les catégories « quel genre de plat ».
   const [etat, setEtat] = useState<'toutes' | 'tester' | 'completer'>('toutes');
+  const [saison, setSaison] = useState(false);
+  const [infoSaison, setInfoSaison] = useState(false);
+  const mois = new Date().getMonth() + 1;
   const fait = (r: string, m: string) => statuts.some((s) => s.recette === r && s.membre === m && s.valeur === 'deja_faite');
   const nbCompleter = recettes.filter((r) => aCompleter(r)).length;
-  const liste = chercher(recettes, q, cat).filter((r) => (etat === 'tester' ? !fait(r.id, moi) : etat === 'completer' ? !!aCompleter(r) : true));
+  const nbTester = recettes.filter((r) => !fait(r.id, moi)).length;
+  const deSaison = (r: Recette) => deSaisonDans(r, mois).length > 0;
+  const nbSaison = recettes.filter(deSaison).length;
+  const liste = chercher(recettes, q, cat)
+    .filter((r) => (etat === 'tester' ? !fait(r.id, moi) : etat === 'completer' ? !!aCompleter(r) : true))
+    .filter((r) => !saison || deSaison(r));
 
   return (
     <div className="carnet">
@@ -109,14 +125,29 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="crevettes, ravioles, gratin…" />
       </label>
       <div className="onglets-etat" role="group" aria-label="Où en est la recette">
-        <button aria-pressed={etat === 'toutes'} onClick={() => setEtat('toutes')}>Toutes</button>
-        <button aria-pressed={etat === 'tester'} onClick={() => setEtat('tester')}>À tester</button>
+        <button aria-pressed={etat === 'toutes'} onClick={() => setEtat('toutes')}>Toutes {recettes.length}</button>
+        <button aria-pressed={etat === 'tester'} onClick={() => setEtat('tester')}>À tester {nbTester}</button>
         {nbCompleter > 0 && <button className="completer" aria-pressed={etat === 'completer'} onClick={() => setEtat('completer')}>! À compléter {nbCompleter}</button>}
       </div>
-      <Categories recettes={recettes} categories={categories} cat={cat} setCat={setCat} creerCategorie={creerCategorie} supprimerCategorie={supprimerCategorie} />
+      <Categories recettes={recettes} categories={categories} cat={cat} setCat={setCat} creerCategorie={creerCategorie} supprimerCategorie={supprimerCategorie}
+        avant={nbSaison > 0 && (
+          <>
+            <span className="filtre-saison">
+              <button aria-pressed={saison} onClick={() => setSaison(!saison)}><Feuille />De saison {nbSaison}</button>
+              <button className="info" aria-label="Que veut dire « De saison » ?" aria-expanded={infoSaison} onClick={() => setInfoSaison(!infoSaison)}>i</button>
+            </span>
+            <span className="sep-filtres" aria-hidden="true" />
+          </>
+        )} />
+      {infoSaison && (
+        <div className="bulle-info" role="note">
+          <span>Recettes avec au moins un fruit ou un légume de saison ce mois-ci.</span>
+          <button aria-label="Fermer" onClick={() => setInfoSaison(false)}>×</button>
+        </div>
+      )}
       <div className="petit">
         {recettes.length === 0 ? 'Le carnet est vide : touche + pour ajouter une recette, ou partage une vidéo depuis Instagram.'
-          : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat || etat !== 'toutes' ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}`}
+          : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat || saison || etat !== 'toutes' ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}`}
       </div>
       <div className="grille">
         {liste.map((r) => {
