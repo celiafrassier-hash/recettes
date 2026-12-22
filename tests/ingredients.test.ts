@@ -63,3 +63,14 @@ describe('dictionnaire à l’import', () => {
     expect(aVerifier(parseLine('1 càc sel')!)).toBe(false);
   });
 });
+
+describe('unités du quotidien', () => {
+  it('poignée, noisette, grosse cuillère ; « 2 noisettes » reste l’aliment', () => {
+    expect(parseLine('1 poignée d’épinards frais')).toEqual({ name: 'épinards frais', qty: 1, unit: 'poignée' });
+    expect(parseLine('1 noisette de beurre')).toEqual({ name: 'beurre', qty: 1, unit: 'noisette' });
+    expect(parseLine('1 grosse cuillère à soupe de crème fraîche')).toEqual({ name: 'crème fraîche', qty: 1, unit: 'càs' });
+    expect(parseLine('2 noisettes')).toEqual({ name: 'noisettes', qty: 2, unit: 'pièce' });
+    expect(parseLine("stracciatella ou 1 burrata (la mienne m’a coûté 2 €)")?.name).toContain('m’a coûté');
+    expect(parseLine('1 càs sésame')?.name).toBe('sésame');
+  });
+});

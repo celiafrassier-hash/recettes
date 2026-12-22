@@ -12,6 +12,7 @@ const UNITS: Record<string, [string, number]> = {
   gousse: ['gousse', 1], tranche: ['tranche', 1], botte: ['botte', 1], pot: ['pot', 1], verre: ['verre', 1], brin: ['brin', 1],
   // Recettes en anglais.
   tbsp: ['càs', 1], tablespoon: ['càs', 1], tsp: ['càc', 1], teaspoon: ['càc', 1], cup: ['cl', 24], lb: ['g', 454], pound: ['g', 454],
+  poignée: ['poignée', 1], noisette: ['noisette', 1], bouquet: ['bouquet', 1], brique: ['brique', 1], morceau: ['morceau', 1], feuille: ['feuille', 1],
   pinch: ['pincée', 1], clove: ['gousse', 1], slice: ['tranche', 1], can: ['boîte', 1], bunch: ['botte', 1],
 };
 const esc = (u: string) => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -54,7 +55,12 @@ export function parseLine(raw: string, pour = 1): Ingredient | null {
     }
     // « c-à-c », « c.à.s », « c. à soupe » → càc / càs.
     line = line.replace(/^c[\s.\-]*[àa][\s.\-]*(s(?:oupe)?|c(?:af[ée])?)(?![\p{L}])\.?/iu, (_, x: string) => (x[0].toLowerCase() === 's' ? 'càs' : 'càc'));
-    const u = line.match(UNIT_RE);
+    // « 1 grosse cuillère à soupe » : l'adjectif saute devant une unité, pas devant l'aliment (« 2 grosses tomates »).
+    const sansAdj = line.replace(/^(?:grosses?|petites?|bonnes?|belles?)\s+/i, '');
+    if (sansAdj !== line && UNIT_RE.test(sansAdj)) line = sansAdj;
+    let u = line.match(UNIT_RE);
+    // « 2 noisettes » : sans rien derrière, c'est l'aliment, pas l'unité.
+    if (u && !line.slice(u[0].length).replace(/^(?:de|des|d['’])\s*/i, '').trim()) u = null;
     if (u) {
       const [base, factor] = UNITS[u[1].toLowerCase()];
       unit = base;

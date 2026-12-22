@@ -58,6 +58,8 @@ fenouil/fennel/250
 artichaut/artichoke/300
 asperge/asparagus
 haricot vert/green bean|green beans
+pois gourmands/snow peas|sugar snap peas
+châtaigne|châtaignes|marron/chestnut|chestnuts
 petit pois/peas|green peas
 fève/broad bean|fava bean
 maïs/corn|sweet corn
@@ -65,7 +67,7 @@ butternut|courge butternut/butternut squash|butternut/1000
 potimarron/red kuri squash|kuri squash/1000
 potiron|citrouille/pumpkin/2000
 courge/squash
-champignon|champignon de Paris|champignons de Paris|champignon brun|champignons bruns/mushroom|button mushroom|mushrooms
+champignon|champignon de Paris|champignons de Paris|champignon brun|champignons bruns/mushroom|button mushroom|mushrooms/20
 champignon shiitake|shiitake/shiitake
 pousse de soja|pousses de soja|germe de soja/bean sprouts
 épinard|pousse d'épinard|pousses d'épinards/spinach|baby spinach
@@ -129,8 +131,8 @@ beurre demi-sel/salted butter
 crème fraîche|crème épaisse/sour cream|crème fraîche
 crème liquide|crème entière|crème fleurette|crème liquide entière/heavy cream|double cream|whipping cream
 crème/cream
-yaourt|yaourt nature/yogurt|yoghurt|plain yogurt
-yaourt grec/greek yogurt
+yaourt|yaourt nature/yogurt|yoghurt|plain yogurt/125
+yaourt grec/greek yogurt/150
 fromage blanc/quark
 skyr/skyr
 petit-suisse/petit suisse
@@ -155,7 +157,10 @@ brie/brie
 roquefort|bleu/blue cheese|roquefort
 saint-agur/saint agur
 boursin/boursin/150
-fromage frais|cream cheese|philadelphia/cream cheese
+fromage frais|cream cheese|philadelphia|st Moret|saint Moret/cream cheese
+stracciatella/stracciatella
+tome fraîche|tome/tome
+mortadelle|mortadella/mortadella
 halloumi/halloumi
 tofu/tofu
 pâte feuilletée/puff pastry/230
@@ -170,9 +175,11 @@ pâtes fraîches/fresh pasta
 `,
   po: `
 poulet/chicken
-blanc de poulet|blancs de poulet|filet de poulet|escalope de poulet/chicken breast|chicken breasts|chicken fillet
+blanc de poulet|blancs de poulet|filet de poulet|escalope de poulet/chicken breast|chicken breasts|chicken fillet/150
 aiguillette de poulet/chicken tenders
-cuisse de poulet|haut de cuisse|pilon de poulet/chicken thigh|chicken thighs|drumstick|chicken legs
+cuisse de poulet/chicken leg|chicken legs/250
+haut de cuisse|haut de cuisse de poulet/chicken thigh|chicken thighs/120
+pilon de poulet/drumstick|drumsticks/100
 poulet entier/whole chicken/1500
 dinde/turkey
 escalope de dinde/turkey breast
@@ -217,7 +224,7 @@ tagliatelle|tagliatelles/tagliatelle
 penne/penne
 fusilli/fusilli
 coquillettes/macaroni
-lasagne|lasagnes/lasagna|lasagne
+lasagne|lasagnes|feuille de lasagne|feuilles de lasagne/lasagna|lasagne|lasagna sheets/20
 orzo|orzos|pâtes orzo/orzo
 nouilles/noodles
 nouilles de riz|vermicelles de riz/rice noodles|rice vermicelli
@@ -238,7 +245,8 @@ haricot rouge|haricots rouges/kidney beans
 haricot blanc|haricots blancs/white beans|cannellini beans
 flocons d'avoine/oats|rolled oats|oat flakes
 farine|farine de blé/flour|all-purpose flour|plain flour
-maïzena|fécule de maïs/cornstarch|cornflour
+maïzena|fécule de maïs|fécule/cornstarch|cornflour
+stévia/stevia
 sucre|sucre en poudre|sucre blanc/sugar|white sugar|caster sugar
 sucre roux|cassonade/brown sugar
 sucre glace/icing sugar|powdered sugar
@@ -268,11 +276,12 @@ graines de sésame|sésame/sesame seeds|sesame
 graines de chia/chia seeds
 pignons de pin/pine nuts
 raisins secs/raisins
-spéculoos|speculoos/speculoos|biscoff
-biscuit|biscuits/biscuits|cookies
+spéculoos|speculoos|biscuit spéculoos/speculoos|biscoff/8
+biscuit|biscuits/biscuits|cookies/10
 pain/bread
 baguette/baguette/250
 pain de mie/sandwich bread|white bread
+muffin anglais|english muffin|english muffins/english muffin/60
 pain burger/burger bun|burger buns/60
 pita|pain pita/pita|pita bread/60
 tortilla|wrap|wraps/tortilla|wrap/40
@@ -296,7 +305,7 @@ ketchup/ketchup
 mayonnaise/mayonnaise|mayo
 sauce soja|sauce soja salée/soy sauce|soya sauce
 sauce soja sucrée/sweet soy sauce|kecap manis
-sauce huître/oyster sauce
+sauce huître|sauce d'huître/oyster sauce
 nuoc-mâm|nuoc mam|sauce poisson/fish sauce
 sauce sriracha|sriracha/sriracha
 mirin/mirin
@@ -307,10 +316,14 @@ sauce tomate|coulis de tomate|passata/tomato sauce|passata
 concentré de tomate/tomato paste|tomato puree
 tomates concassées|tomates pelées/canned tomatoes|chopped tomatoes|diced tomatoes
 pesto/pesto
+sauce aigre-douce|sauce aigre douce/sweet and sour sauce
+sauce à la truffe|huile de truffe/truffle sauce|truffle oil
 tahini|tahin/tahini
 bouillon|cube de bouillon|bouillon cube|cube bouillon|bouillon de volaille|bouillon de légumes|cube de bouillon de poulet|cube bouillon de poulet|cube de bouillon de volaille/stock|broth|chicken stock|vegetable stock|stock cube/10
 vin blanc/white wine
 vin rouge/red wine
+armagnac|cognac|rhum/brandy|rum
+spiritueux sans alcool/non-alcoholic spirit
 olive|olives/olive|olives
 câpre|câpres/capers
 cornichon|cornichons/gherkins|pickles
@@ -339,6 +352,7 @@ glace/ice cream
 
 const INDEX = new Map<string, InfoAliment>();
 const ANGLAIS = new Map<string, string>(); // nom anglais (norm) → bon nom français
+const FRANCAIS = new Set<string>(); // noms français (norm) : jamais « traduits »
 let ordre = 0;
 for (const [rayon, lignes] of Object.entries(DICO) as [Rayon, string][]) {
   for (const ligne of lignes.trim().split('\n')) {
@@ -346,7 +360,10 @@ for (const [rayon, lignes] of Object.entries(DICO) as [Rayon, string][]) {
     const tous = noms.split('|');
     const poids = Number(p) || 0;
     const info: InfoAliment = { nom: tous[0], rayon, compte: poids > 0, poids, basique: b === 'b' || p === 'b', ordre: ordre++ };
-    for (const n of tous) if (!INDEX.has(norm(n))) INDEX.set(norm(n), info);
+    for (const n of tous) {
+      FRANCAIS.add(norm(n));
+      if (!INDEX.has(norm(n))) INDEX.set(norm(n), info);
+    }
     for (const n of en.split('|').filter(Boolean)) {
       if (!ANGLAIS.has(norm(n))) ANGLAIS.set(norm(n), tous[0]);
       if (!INDEX.has(norm(n))) INDEX.set(norm(n), info);
@@ -356,7 +373,7 @@ for (const [rayon, lignes] of Object.entries(DICO) as [Rayon, string][]) {
 
 // Cherche l'aliment exact, puis le plus long nom connu contenu dans le texte (« 2 blancs de poulet fermier » → poulet).
 export function infoAliment(nom: string): InfoAliment | undefined {
-  const n = norm(nom);
+  const n = norm(nom.replace(/\//g, ' ')); // « Sel/poivre »
   const exact = INDEX.get(n);
   if (exact) return exact;
   let best: string | undefined;
@@ -380,7 +397,7 @@ const REMPLISSAGE = /\b(fresh|freshly|chopped|finely|roughly|minced|diced|sliced
 // « maple syrup » → « sirop d'érable », « fresh lime juice » → « jus de citron vert ». Rien si ce n'est pas de l'anglais connu.
 export function traduire(nom: string): string | undefined {
   const sans = nom.replace(/\(.*?\)/g, '').replace(REMPLISSAGE, ' ').replace(/\s+/g, ' ').trim();
-  if (!sans) return undefined;
+  if (!sans || FRANCAIS.has(norm(sans))) return undefined;
   const direct = ANGLAIS.get(norm(sans));
   if (direct) return norm(direct) === norm(sans) ? undefined : direct; // « mozzarella » : même mot, rien à traduire
   const jus = sans.match(/^(.+?)\s+juice$/i);
@@ -410,6 +427,7 @@ for (const w of ['mais', 'the']) ACCENTS.set(w, null); // « mais », « the » 
 const sansRien = new Set<string>(); // mots qui s'écrivent déjà sans accent (« vanille » : pas « vanillé »)
 for (const w of mots) {
   const m = w.toLowerCase();
+  if (m.length < 3) continue; // « a », « ou » : « m'a » ne devient pas « m'à »
   for (const f of [m, m + 's']) {
     const cle = sansAccent(f);
     if (cle === f) sansRien.add(f);
