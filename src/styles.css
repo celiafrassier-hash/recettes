@@ -274,6 +274,7 @@ button:disabled { opacity: 0.6; }
 .onglets-etat button[aria-pressed='true'] { color: var(--accent); border-bottom-color: var(--accent); }
 .onglets-etat .completer { color: #a8480f; }
 .onglets-etat .completer[aria-pressed='true'] { color: #a8480f; border-bottom-color: #a8480f; }
+.onglets-etat .nb { display: inline-block; min-width: 22px; margin-left: 4px; padding: 1px 7px; border-radius: 11px; background: #FDEBDD; color: #a8480f; font-size: 12px; font-weight: 700; text-align: center; }
 /* Menu : écrire un plat sans recette. */
 .repas-libre, .feuille form.repas-libre { display: flex; flex-direction: row; gap: 8px; flex: none; }
 .repas-libre label { flex: 1; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; border-radius: 14px; border: 2px solid var(--encre); color: var(--encre); }
@@ -296,11 +297,16 @@ button:disabled { opacity: 0.6; }
 .filtre-saison { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .categories .filtre-saison button[aria-pressed] { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1.5px solid #2f6b4f; color: #2f6b4f; }
 .categories .filtre-saison button[aria-pressed='true'] { background: #2f6b4f; color: #fff; }
-.categories .filtre-saison .info { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: transparent; border: 1.5px solid #2f6b4f; color: #2f6b4f; font-style: italic; font-family: Georgia, serif; font-size: 15px; }
+.filtre-saison { position: relative; margin-right: 6px; }
+/* « i » posé dans le coin haut droit de la pastille ; la bulle sort de lui, pointe dessous. */
+.coin-info { position: absolute; top: -9px; right: -9px; }
+.categories .filtre-saison .info { position: relative; width: 22px; height: 22px; padding: 0; border-radius: 50%; background: #2f6b4f; color: #fff; border: 2px solid var(--fond); font-style: italic; font-family: Georgia, serif; font-size: 12px; font-weight: 700; line-height: 1; }
+.categories .filtre-saison .info::before { content: ''; position: absolute; inset: -11px; } /* zone tactile de 44 px */
 .sep-filtres { flex: none; width: 1px; height: 24px; align-self: center; background: #c9d0c6; }
-.bulle-info { display: flex; gap: 10px; align-items: flex-start; background: var(--encre); color: #fff; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; margin: -6px 0 12px; }
+.bulle-info { position: absolute; bottom: calc(100% + 10px); left: -110px; z-index: 5; width: 230px; display: flex; gap: 6px; align-items: flex-start; background: var(--encre); color: #fff; border-radius: 12px; padding: 10px 6px 10px 12px; font-size: 13px; font-weight: 500; line-height: 1.4; text-align: left; box-shadow: 0 4px 14px rgba(31, 42, 36, 0.25); }
+.bulle-info::after { content: ''; position: absolute; bottom: -6px; left: 115px; width: 12px; height: 12px; background: var(--encre); transform: rotate(45deg); }
 .bulle-info span { flex: 1; }
-.bulle-info button { flex: none; width: 32px; height: 32px; margin: -6px -6px -6px 0; border: 0; background: none; color: #fff; font-size: 22px; cursor: pointer; }
+.categories .bulle-info button { flex: none; width: 28px; height: 28px; padding: 0; margin: -6px 0 0; border: 0; border-radius: 14px; background: none; color: #fff; font-size: 20px; }
 /* Fiche : saison mise en avant, aliments cités dans les étapes. */
 .bandeau-saison { display: flex; align-items: center; gap: 10px; background: #E3F0E6; color: #1f4d38; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; }
 .bandeau-saison .rond { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #2f6b4f; color: #fff; display: flex; align-items: center; justify-content: center; }

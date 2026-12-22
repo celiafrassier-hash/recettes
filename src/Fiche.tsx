@@ -132,6 +132,15 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
           {panneauCat ? (
             <div className="panneau-cat">
               <strong>Touche pour ajouter ou retirer</strong>
+              {proposees.length > 0 && (
+                <>
+                  <span className="etiquette propose-titre">Popote propose</span>
+                  <div className="categories enveloppe">
+                    {proposees.map((c) => <button key={c} className="proposee" onClick={() => basculerCat(c)}>+ {c}</button>)}
+                  </div>
+                  <span className="etiquette">Toutes les catégories</span>
+                </>
+              )}
               <div className="categories enveloppe">
                 {[...new Set([...r.categories, ...categories])].map((c) => (
                   <button key={c} aria-pressed={r.categories.includes(c)} onClick={() => basculerCat(c)}>{c}{r.categories.includes(c) ? ' ✓' : ''}</button>
@@ -152,8 +161,6 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             <div className="categories enveloppe">
               {r.categories.map((c) => <button key={c} aria-pressed="true" onClick={() => setPanneauCat(true)}>{c}</button>)}
               <button className="nouvelle" onClick={() => setPanneauCat(true)}>+ Catégorie</button>
-              {proposees.length > 0 && <span className="petit propose-titre">Popote propose :</span>}
-              {proposees.map((c) => <button key={c} className="proposee" onClick={() => basculerCat(c)}>+ {c}</button>)}
             </div>
           )}
 

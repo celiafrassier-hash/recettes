@@ -110,7 +110,6 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
   const mois = new Date().getMonth() + 1;
   const fait = (r: string, m: string) => statuts.some((s) => s.recette === r && s.membre === m && s.valeur === 'deja_faite');
   const nbCompleter = recettes.filter((r) => aCompleter(r)).length;
-  const nbTester = recettes.filter((r) => !fait(r.id, moi)).length;
   const deSaison = (r: Recette) => deSaisonDans(r, mois).length > 0;
   const nbSaison = recettes.filter(deSaison).length;
   const liste = chercher(recettes, q, cat)
@@ -125,26 +124,28 @@ export default function Carnet({ recettes, categories, creerCategorie, supprimer
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="crevettes, ravioles, gratin…" />
       </label>
       <div className="onglets-etat" role="group" aria-label="Où en est la recette">
-        <button aria-pressed={etat === 'toutes'} onClick={() => setEtat('toutes')}>Toutes {recettes.length}</button>
-        <button aria-pressed={etat === 'tester'} onClick={() => setEtat('tester')}>À tester {nbTester}</button>
-        {nbCompleter > 0 && <button className="completer" aria-pressed={etat === 'completer'} onClick={() => setEtat('completer')}>! À compléter {nbCompleter}</button>}
+        <button aria-pressed={etat === 'toutes'} onClick={() => setEtat('toutes')}>Toutes</button>
+        <button aria-pressed={etat === 'tester'} onClick={() => setEtat('tester')}>À tester</button>
+        {nbCompleter > 0 && <button className="completer" aria-pressed={etat === 'completer'} onClick={() => setEtat('completer')}>À compléter <span className="nb">{nbCompleter}</span></button>}
       </div>
       <Categories recettes={recettes} categories={categories} cat={cat} setCat={setCat} creerCategorie={creerCategorie} supprimerCategorie={supprimerCategorie}
         avant={nbSaison > 0 && (
           <>
             <span className="filtre-saison">
-              <button aria-pressed={saison} onClick={() => setSaison(!saison)}><Feuille />De saison {nbSaison}</button>
-              <button className="info" aria-label="Que veut dire « De saison » ?" aria-expanded={infoSaison} onClick={() => setInfoSaison(!infoSaison)}>i</button>
+              <button aria-pressed={saison} onClick={() => setSaison(!saison)}><Feuille />De saison</button>
+              <span className="coin-info">
+                <button className="info" aria-label="Que veut dire « De saison » ?" aria-expanded={infoSaison} onClick={() => setInfoSaison(!infoSaison)}>i</button>
+                {infoSaison && (
+                  <span className="bulle-info" role="note">
+                    <span>Recettes avec au moins un fruit ou un légume de saison ce mois-ci.</span>
+                    <button aria-label="Fermer" onClick={() => setInfoSaison(false)}>×</button>
+                  </span>
+                )}
+              </span>
             </span>
             <span className="sep-filtres" aria-hidden="true" />
           </>
         )} />
-      {infoSaison && (
-        <div className="bulle-info" role="note">
-          <span>Recettes avec au moins un fruit ou un légume de saison ce mois-ci.</span>
-          <button aria-label="Fermer" onClick={() => setInfoSaison(false)}>×</button>
-        </div>
-      )}
       <div className="petit">
         {recettes.length === 0 ? 'Le carnet est vide : touche + pour ajouter une recette, ou partage une vidéo depuis Instagram.'
           : `${liste.length} recette${liste.length > 1 ? 's' : ''}${q || cat || saison || etat !== 'toutes' ? ' trouvée' + (liste.length > 1 ? 's' : '') : ''}`}
