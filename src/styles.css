@@ -318,3 +318,5 @@ button:disabled { opacity: 0.6; }
 /* Fiche : la croix reste en haut quand on descend dans la recette. */
 .croix-fixe { position: sticky; top: 0; height: 0; z-index: 3; }
 .croix-fixe .fermer { box-shadow: 0 1px 4px rgba(31, 42, 36, 0.18); }
+/* Fiche : nom + petit crayon pour le modifier. */
+.crayon-nom { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -8px 0 -8px 2px; border: 0; background: none; color: var(--doux); cursor: pointer; }

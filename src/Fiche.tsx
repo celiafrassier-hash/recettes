@@ -85,16 +85,18 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
             <span className="etiquette">{membres.map((m) => `${m.id === moi ? 'Moi' : m.prenom} : ${fait(m.id) ? 'déjà faite' : m.id === moi ? 'à tester' : 'pas encore'}`).join(' · ')}</span>
             {auteur && <span className="petit">Ajoutée par {auteur.id === moi ? 'moi' : auteur.prenom}</span>}
             {edNom ? (
-              <form className="edition" onSubmit={async (e) => { e.preventDefault(); if (!edNom.nom.trim()) return; await modifier({ nom: edNom.nom.trim(), mots_cles: edNom.mots.trim() }); setEdNom(null); }}>
+              <form className="edition" onSubmit={async (e) => { e.preventDefault(); if (!edNom.nom.trim()) return; await modifier({ nom: edNom.nom.trim() }); setEdNom(null); }}>
                 <label className="champ"><span>Nom</span><input value={edNom.nom} onChange={(e) => setEdNom({ ...edNom, nom: e.target.value })} autoFocus /></label>
-                <label className="champ"><span>Mots-clés</span><input value={edNom.mots} onChange={(e) => setEdNom({ ...edNom, mots: e.target.value })} placeholder="ravioles ricotta" /></label>
                 <div className="boutons"><button type="button" className="secondaire" onClick={() => setEdNom(null)}>Annuler</button><button className="principal">Enregistrer</button></div>
               </form>
             ) : (
               <>
-                <h2>{r.nom}</h2>
-                {r.mots_cles && r.mots_cles !== r.nom && <span className="petit">Mots-clés : {r.mots_cles}</span>}
-                <button className="lien-bouton gauche" onClick={() => setEdNom({ nom: r.nom, mots: r.mots_cles })}>Modifier le nom ou les mots-clés</button>
+                {/* Les mots-clés ne s'affichent plus : la recherche les lit toujours (Gyoza → « ravioli »). */}
+                <h2 className="nom-crayon">{r.nom}
+                  <button className="crayon-nom" aria-label="Modifier le nom" onClick={() => setEdNom({ nom: r.nom, mots: r.mots_cles })}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></svg>
+                  </button>
+                </h2>
               </>
             )}
           </div>
@@ -131,7 +133,6 @@ export default function Fiche({ r, categories, membres, statuts, moi, modifier, 
 
           {panneauCat ? (
             <div className="panneau-cat">
-              <strong>Touche pour ajouter ou retirer</strong>
               {proposees.length > 0 && (
                 <>
                   <span className="etiquette propose-titre">Popote propose</span>
