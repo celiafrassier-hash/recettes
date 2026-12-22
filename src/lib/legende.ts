@@ -24,7 +24,8 @@ export function legendeDe(description: string): string {
   return debut ? s.slice(debut[0].length).replace(/"\s*\.?\s*$/, '').trim() : s;
 }
 
-const TITRE_ING = /^ingr[ée]dients?\b/i;
+// « Ingrédients », aussi « Les ingrédients pour 4 personnes : ».
+const TITRE_ING = /^((les|mes)\s+)?ingr[ée]dients?\b/i;
 const TITRE_ETAPES = /^(recette|pr[ée]paration|[ée]tapes?|instructions?|m[ée]thode|cuisson|r[ée]alisation)\b/i;
 const sansPuce = (l: string) => l.replace(/^[^\p{L}\p{N}½¼¾]+/u, '').trim();
 // Ce qui suit « Titre (pour 2) : », s'il y a quelque chose sur la même ligne.
@@ -83,7 +84,8 @@ export function decouper(legende: string, portionsParDefaut = 4): Decoupe {
       etat = 'etapes';
       const reste = l.includes(':') ? apresTitre(l) : '';
       if (reste) etapes.push(reste);
-    } else if (etat === 'ing' && phrase(l)) {
+    } else if (etat === 'ing' && (phrase(l) || (/[.!?]$/.test(l) && !ingredientSeul(l)))) {
+      // « Préchauffer le four à 180°C. » : phrase courte, mais ni quantité ni aliment → étapes.
       etat = 'etapes';
       etapes.push(l);
     } else if (etat === 'ing') {

@@ -104,4 +104,20 @@ Ajouter le reste et laisser mijoter 10 min.
     const r = decouper('Pâtes\n1. Cuire les pâtes\n2. Égoutter\n10 min de cuisson');
     expect(r.ingredients).toEqual([]);
   });
+
+  it('« Les ingrédients pour 4 personnes : » et ses sous-titres ne vont pas dans les étapes', () => {
+    const r = decouper(`Crumble pomme poire
+Les ingrédients pour 4 personnes :
+Les fruits :
+2 pommes
+2 poires
+La pâte à crumble :
+100 g de farine
+75 g de beurre
+Préchauffer le four à 180°C.
+Couper les fruits en dés et les mettre dans un plat.`);
+    expect(r.portions).toBe(4);
+    expect(r.ingredients.map((i) => i.name)).toEqual(['pommes', 'poires', 'farine', 'beurre']);
+    expect(r.etapes).toBe('Préchauffer le four à 180°C.\nCouper les fruits en dés et les mettre dans un plat.');
+  });
 });
