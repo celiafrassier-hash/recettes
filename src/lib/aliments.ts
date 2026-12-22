@@ -375,6 +375,7 @@ glace/ice cream
 const INDEX = new Map<string, InfoAliment>();
 const ANGLAIS = new Map<string, string>(); // nom anglais (norm) → bon nom français
 const FRANCAIS = new Set<string>(); // noms français (norm) : jamais « traduits »
+const NOMS: string[] = []; // noms français avec leurs accents
 let ordre = 0;
 for (const [rayon, lignes] of Object.entries(DICO) as [Rayon, string][]) {
   let famille = '';
@@ -382,6 +383,7 @@ for (const [rayon, lignes] of Object.entries(DICO) as [Rayon, string][]) {
     if (ligne.startsWith('#')) { famille = ligne.slice(1); continue; }
     const [noms, en = '', ...reste] = ligne.split('/');
     const tous = noms.split('|');
+    NOMS.push(...tous);
     const poids = Number(reste.find((x) => /^\d+$/.test(x))) || 0;
     const s = reste.find((x) => x.startsWith('s:'))?.slice(2).split('-').map(Number);
     const info: InfoAliment = { nom: tous[0], rayon, compte: poids > 0, poids, basique: reste.includes('b'), ordre: ordre++, famille, saison: s ? [s[0], s[1]] : null };
@@ -471,7 +473,9 @@ café thé bière cidre rhum kirsch fécule levure râpé pâtissier pâtissièr
 noix crème entière demi-écrémé sec sèche sèches tiède tièdes vanille fraîchement épaisse liquide prêt prête étoilé rôties grillé grillée grillés grillées`;
 const ACCENTS = new Map<string, string | null>();
 const sansAccent = (w: string) => w.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
-const mots = [...Object.values(DICO).join(' ').split(/[^\p{L}œ'-]+/u), ...VOCABULAIRE.split(/\s+/)];
+// Tous les mots connus (anglais compris), et les seuls mots français : ceux qu'on propose pour une faute (fautes.ts).
+export const motsFrancais = `${NOMS.join(' ')} ${VOCABULAIRE}`.match(/\p{L}+/gu)!;
+export const mots = [...Object.values(DICO).join(' ').split(/[^\p{L}œ'-]+/u), ...VOCABULAIRE.split(/\s+/)];
 for (const w of ['mais', 'the']) ACCENTS.set(w, null); // « mais », « the » (anglais) : ne pas en faire maïs, thé
 const sansRien = new Set<string>(); // mots qui s'écrivent déjà sans accent (« vanille » : pas « vanillé »)
 for (const w of mots) {
