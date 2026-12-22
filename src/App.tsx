@@ -421,7 +421,8 @@ export default function App() {
             <button className="plus" aria-label="Ajouter une recette" onClick={() => setAjout({})}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             </button>
-            <Onglet o="courses" actif={onglet === 'courses'} aller={setOnglet} />
+            {/* Les courses rouvrent toujours sur la semaine en cours, même si le menu regardait une autre semaine. */}
+            <Onglet o="courses" actif={onglet === 'courses'} aller={(o) => { setSemaine(semaineParDefaut(new Date())); setOnglet(o); }} />
           </nav>
           {fiche && (
             <Fiche key={fiche.id + String(ouverte?.ingredients)} r={fiche} categories={toutesCategories(recettes, d.categories)} membres={d.membres} statuts={d.statuts} moi={moi.id} editerIngredients={ouverte?.ingredients}

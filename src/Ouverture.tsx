@@ -1,14 +1,19 @@
 import { useState } from 'react';
 
 // Écran d'ouverture : le couvercle saute avec de petits nuages, et la vapeur monte en volutes petites et grandes. Passé si on touche l'écran,
-// et jamais montré si le téléphone demande moins d'animations.
+// une fois par jour, et jamais montré si le téléphone demande moins d'animations.
 const VAPEUR = [
   { x: 38, h: 16, d: 0.3 }, { x: 48, h: 30, d: 0.5 }, { x: 60, h: 24, d: 0.35 },
   { x: 72, h: 34, d: 0.65 }, { x: 82, h: 14, d: 0.45 }, { x: 54, h: 12, d: 0.9 }, { x: 66, h: 18, d: 1.05 },
 ];
 
+// Une fois par jour seulement : à chaque ouverture, ça faisait attendre. Décidé au chargement (hors React, StrictMode appelle deux fois).
+const JOUR = new Date().toDateString();
+const A_MONTRER = !matchMedia('(prefers-reduced-motion: reduce)').matches && localStorage.getItem('popote-ouverture') !== JOUR;
+localStorage.setItem('popote-ouverture', JOUR);
+
 export default function Ouverture() {
-  const [la, setLa] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [la, setLa] = useState(A_MONTRER);
   if (!la) return null;
   return (
     <div className="ouverture" onAnimationEnd={(e) => e.target === e.currentTarget && setLa(false)} onClick={() => setLa(false)} aria-hidden="true">
