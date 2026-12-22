@@ -17,10 +17,12 @@ type Props = {
   demande: Recette | null; ajouterIngredients: () => void; plusTard: () => void;
 };
 // Repas tenu du doigt : `leve` après l'appui long, puis il suit le doigt jusqu'à la case `cible`.
-type Tenu = Place & { x0: number; y0: number; dx: number; dy: number; leve: boolean; cible: Place | null };
+// `zones` = les autres cases, mesurées une fois au soulèvement (la page ne défile plus ensuite).
+type Zone = { p: Place; b: DOMRect };
+type Tenu = Place & { el: HTMLElement; x0: number; y0: number; dx: number; dy: number; leve: boolean; cible: Zone | null; zones: Zone[] };
 
 const BEIGE = '#F6E7C8';
-const APPUI_LONG = 450; // ms
+const APPUI_LONG = 350; // ms
 const memePlace = (a: Place | null, b: Place) => !!a && a.jour === b.jour && a.moment === b.moment;
 
 export function nomSemaine(lundi: Date): string {
@@ -44,52 +46,67 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
   const plats = ouvert ? repasDe(ouvert) : [];
 
   // Appui long : ouvre le repas. Appui long puis glisser : le déplace (il rejoint le repas où on le lâche).
-  const [tenu, setTenu] = useState<Tenu | null>(null);
+  // Le suivi du doigt reste hors de React : seule la case bouge, le menu ne se redessine que si la case visée change.
+  const geste = useRef<Tenu | null>(null);
+  const [tenu, setTenu] = useState<{ de: Place; cible: Place | null } | null>(null);
   const minuteur = useRef(0);
   const sansClic = useRef(false); // le clic qui suit un appui long ne doit pas ajouter de plat
-  const leve = useRef(false);
   const grille = useRef<HTMLDivElement>(null);
   // Repas soulevé : la page ne défile plus sous le doigt (il faut un écouteur « non passif », que React ne sait pas poser).
   useEffect(() => {
     const el = grille.current;
-    const bloquer = (e: TouchEvent) => { if (leve.current) e.preventDefault(); };
+    const bloquer = (e: TouchEvent) => { if (geste.current?.leve) e.preventDefault(); };
     el?.addEventListener('touchmove', bloquer, { passive: false });
     return () => el?.removeEventListener('touchmove', bloquer);
   }, []);
-  const lacher = () => { clearTimeout(minuteur.current); leve.current = false; setTenu(null); };
-  // La case tenue suit le doigt : on la saute, sinon elle se trouverait elle-même (vers le bas, elle passe avant les autres).
-  const placeSous = (x: number, y: number, tenue: Place): Place | null => {
-    const el = [...grille.current!.querySelectorAll<HTMLElement>('[data-jour]')].find((c) => {
-      if (Number(c.dataset.jour) === tenue.jour && c.dataset.moment === tenue.moment) return false;
-      const b = c.getBoundingClientRect();
-      return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-    });
-    return el ? { jour: Number(el.dataset.jour), moment: el.dataset.moment as Moment } : null;
+  const lacher = () => {
+    clearTimeout(minuteur.current);
+    if (geste.current) geste.current.el.style.translate = '';
+    geste.current = null;
+    setTenu(null);
+  };
+  // Le repas part de là où le doigt l'a lâché et glisse jusqu'à sa nouvelle case.
+  const atterrir = (t: Tenu, z: Zone) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const depuis = t.el.getBoundingClientRect();
+    const arrivee = grille.current!.querySelector(`[data-jour="${z.p.jour}"][data-moment="${z.p.moment}"]`);
+    arrivee?.animate(
+      { translate: [`${depuis.left - z.b.left}px ${depuis.top - z.b.top}px`, '0px 0px'], scale: [1.06, 1], zIndex: [3, 3] },
+      { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    );
   };
   const gestes = (p: Place) => ({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       sansClic.current = false;
       if (e.button) return;
       const el = e.currentTarget, id = e.pointerId;
-      setTenu({ ...p, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, leve: false, cible: null });
+      const t: Tenu = { ...p, el, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, leve: false, cible: null, zones: [] };
+      geste.current = t;
       minuteur.current = window.setTimeout(() => {
-        leve.current = sansClic.current = true;
+        t.leve = sansClic.current = true;
+        t.zones = [...grille.current!.querySelectorAll<HTMLElement>('[data-jour]')].filter((c) => c !== el)
+          .map((c) => ({ p: { jour: Number(c.dataset.jour), moment: c.dataset.moment as Moment }, b: c.getBoundingClientRect() }));
         try { el.setPointerCapture(id); } catch { /* doigt déjà levé */ }
         navigator.vibrate?.(15);
-        setTenu((t) => t && { ...t, leve: true });
+        setTenu({ de: p, cible: null });
       }, APPUI_LONG);
     },
     onPointerMove: (e: React.PointerEvent) => {
-      if (!tenu) return;
-      const dx = e.clientX - tenu.x0, dy = e.clientY - tenu.y0;
+      const t = geste.current;
+      if (!t) return;
+      const dx = e.clientX - t.x0, dy = e.clientY - t.y0;
       // Le doigt bouge avant l'appui long : c'est la page qu'on fait défiler.
-      if (!tenu.leve) { if (Math.hypot(dx, dy) > 10) lacher(); return; }
-      setTenu({ ...tenu, dx, dy, cible: placeSous(e.clientX, e.clientY, tenu) });
+      if (!t.leve) { if (Math.hypot(dx, dy) > 10) lacher(); return; }
+      t.dx = dx; t.dy = dy;
+      t.el.style.translate = `${dx}px ${dy}px`;
+      const cible = t.zones.find(({ b }) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) ?? null;
+      if (cible !== t.cible) { t.cible = cible; setTenu({ de: p, cible: cible?.p ?? null }); }
     },
     onPointerUp: () => {
-      if (tenu?.leve) {
-        if (Math.hypot(tenu.dx, tenu.dy) < 12) setOuvert(p);
-        else if (tenu.cible && !memePlace(tenu.cible, p)) deplacer(p, tenu.cible);
+      const t = geste.current;
+      if (t?.leve) {
+        if (Math.hypot(t.dx, t.dy) < 12) setOuvert(p);
+        else if (t.cible) { atterrir(t, t.cible); deplacer(p, t.cible.p); }
       }
       lacher();
     },
@@ -145,12 +162,12 @@ export default function Menu({ semaine, changerSemaine, cases, recettes, categor
               const c = repas[0];
               const r = c && nom(c.recette);
               const texte = repas.map(nomPlat).join(' + ');
-              const souleve = !!tenu?.leve && memePlace(tenu, p);
-              const vise = !!tenu?.leve && !souleve && memePlace(tenu.cible, p);
+              const souleve = !!tenu && memePlace(tenu.de, p);
+              const vise = !!tenu && !souleve && memePlace(tenu.cible, p);
               return (
                 <button key={moment} className={['case', c && 'pleine', souleve && 'souleve', vise && 'visee'].filter(Boolean).join(' ')}
                   disabled={passee} data-jour={jour} data-moment={moment}
-                  style={{ background: c?.plaisir ? BEIGE : r ? couleurDe(r) : undefined, translate: souleve ? `${tenu!.dx}px ${tenu!.dy}px` : undefined }}
+                  style={{ background: c?.plaisir ? BEIGE : r ? couleurDe(r) : undefined }}
                   aria-label={`${j} ${moment} : ${texte || 'vide'}${c?.note ? ', ' + c.note : ''}`}
                   {...(c && !passee ? gestes(p) : {})}
                   onClick={() => {

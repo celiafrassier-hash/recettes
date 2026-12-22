@@ -78,6 +78,7 @@ export default function App() {
   const [raccourci, setRaccourci] = useState(false);
   const [essais, setEssais] = useState<Essai[]>(() => lire(STOCK, []));
   const enCours = useRef(false);
+  const envois = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -247,15 +248,27 @@ export default function App() {
   }
 
   // Repas glissé sur un autre jour : il y va, ou rejoint le repas déjà posé là.
-  async function deplacer(de: { jour: number; moment: Moment }, vers: { jour: number; moment: Moment }) {
+  // Affiché tout de suite, enregistré ensuite ; remis en place si le réseau refuse.
+  function deplacer(de: { jour: number; moment: Moment }, vers: { jour: number; moment: Moment }) {
     const du = (p: typeof de) => (x: CaseLigne) => x.semaine === sem && x.jour === p.jour && x.moment === p.moment;
-    const lignes = reunir(d!.cases.filter(du(de)), d!.cases.filter(du(vers)), vers.jour, vers.moment);
-    // Enregistrer l'arrivée avant d'effacer le départ : en cas de coupure, rien n'est perdu.
-    const { error } = await supabase.from('case_menu').upsert(lignes);
-    if (error) return setMessage(ERREUR);
-    const { error: e2 } = await supabase.from('case_menu').delete().match({ semaine: sem, jour: de.jour, moment: de.moment });
-    if (e2) setMessage(ERREUR);
-    maj((x) => ({ ...x, cases: [...x.cases.filter((y) => !du(vers)(y) && (!!e2 || !du(de)(y))), ...lignes] }));
+    const depart = d!.cases.filter(du(de)), arrivee = d!.cases.filter(du(vers));
+    const lignes = reunir(depart, arrivee, vers.jour, vers.moment);
+    const sans = (c: CaseLigne[]) => c.filter((y) => !du(de)(y) && !du(vers)(y));
+    maj((x) => ({ ...x, cases: [...sans(x.cases), ...lignes] }));
+    // Un déplacement à la fois : le suivant ne doit pas doubler celui qui s'enregistre encore.
+    return (envois.current = envois.current.then(async () => {
+      // Enregistrer l'arrivée avant d'effacer le départ : en cas de coupure, rien n'est perdu.
+      const { error } = await supabase.from('case_menu').upsert(lignes);
+      if (error) {
+        maj((x) => ({ ...x, cases: [...sans(x.cases), ...depart, ...arrivee] }));
+        return setMessage(ERREUR);
+      }
+      const { error: e2 } = await supabase.from('case_menu').delete().match({ semaine: sem, jour: de.jour, moment: de.moment });
+      if (e2) {
+        maj((x) => ({ ...x, cases: [...x.cases, ...depart] }));
+        setMessage(ERREUR);
+      }
+    }));
   }
 
   // Retire un plat du repas, ou tout le repas si aucun plat n'est donné.

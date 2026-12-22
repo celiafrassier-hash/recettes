@@ -91,8 +91,8 @@ h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weigh
 .titre-repas { margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; }
 .titre-repas::first-letter { text-transform: uppercase; }
 /* Appui long sur un repas : pas de loupe, de sélection ni de menu du téléphone. */
-.case { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.case.souleve { position: relative; z-index: 3; scale: 1.06; box-shadow: 0 10px 24px rgba(31, 42, 36, 0.25); }
+.case { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: scale 0.15s ease-out, box-shadow 0.15s ease-out; }
+.case.souleve { position: relative; z-index: 3; scale: 1.06; box-shadow: 0 10px 24px rgba(31, 42, 36, 0.25); will-change: translate; }
 .case.visee { outline: 3px solid var(--encre); outline-offset: 2px; }
 .ajout-plat { flex: none; height: 48px; border-radius: 14px; font-size: 15px; font-weight: 700; cursor: pointer; }
 .plat-repas { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
