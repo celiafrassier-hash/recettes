@@ -118,7 +118,7 @@ export default function Parametres(p: Props) {
     ['Tes recettes', 'Elles restent à toi. En les ajoutant, tu les partages avec les membres du carnet.'],
     ['Ce qui est interdit', 'Ajouter un contenu choquant, ou qui ne respecte pas les autres.'],
     ['La liste de mots', 'Les fautes sont repérées avec Lexique 3.83, de Boris New et Christophe Pallier (lexique.org), licence CC BY-SA 4.0.'],
-    ['Les € sur les plats', 'Un repère approximatif, pas le prix de ton magasin. Une partie des prix vient d’Open Prices (prices.openfoodfacts.org), licence ODbL ; les autres sont estimés.'],
+    ['Les prix', 'Approximatifs : des prix moyens en France, pas ceux de ton magasin. La plupart viennent d’Open Prices (prices.openfoodfacts.org), licence ODbL ; les autres sont estimés.'],
   ]} />;
 
   return (

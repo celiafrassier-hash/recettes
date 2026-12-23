@@ -1,7 +1,6 @@
-import { cleSemaine } from './semaines';
-
 // Ligne Supabase (supabase/maj-tickets.sql). `jour` au format AAAA-MM-JJ, `photo` = chemin dans le dossier privé « tickets ».
-export type Ticket = { id: string; magasin: string; total: number; jour: string; photo: string };
+// `estime` : ce que Popote prévoyait pour la liste, si le ticket est pour toute la liste (supabase/maj-estimation.sql).
+export type Ticket = { id: string; magasin: string; total: number; jour: string; photo: string; estime?: number | null };
 
 export const euros = (n: number) => n.toLocaleString('fr-FR', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
@@ -14,12 +13,6 @@ export function lireMontant(texte: string): number | null {
 
 // En centimes : sinon 0,10 + 0,20 ne fait pas 0,30.
 export const somme = (tickets: Ticket[]) => tickets.reduce((s, t) => s + Math.round(t.total * 100), 0) / 100;
-
-export function dansSemaine(tickets: Ticket[], lundi: Date): Ticket[] {
-  const fin = new Date(lundi);
-  fin.setDate(fin.getDate() + 7);
-  return tickets.filter((t) => t.jour >= cleSemaine(lundi) && t.jour < cleSemaine(fin));
-}
 
 // Les tickets par mois, le plus récent d'abord.
 export function parMois(tickets: Ticket[]): { mois: string; tickets: Ticket[] }[] {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { cleSemaine } from './lib/semaines';
 import { euros, lireMontant, parMois, somme, type Ticket } from './lib/tickets';
 
-export type NouveauTicket = { photo: File; magasin: string; total: number; jour: string };
+export type NouveauTicket = { photo: File; magasin: string; total: number; jour: string; estime: number | null };
 export type ActionsTickets = {
   enregistrer: (t: NouveauTicket) => Promise<string | void>; // message d'erreur, ou rien si c'est enregistré
   lien: (t: Ticket) => Promise<string | null>; // adresse de la photo, valable quelques minutes
@@ -34,10 +34,11 @@ export function PrendreTicket({ choisir, galerie, className, children }: { chois
   );
 }
 
-export function FeuilleTicket({ photo, enregistrer, fermer }: { photo: File; enregistrer: ActionsTickets['enregistrer']; fermer: () => void }) {
+export function FeuilleTicket({ photo, estime, enregistrer, fermer }: { photo: File; estime: number; enregistrer: ActionsTickets['enregistrer']; fermer: () => void }) {
   const [magasin, setMagasin] = useState('');
   const [total, setTotal] = useState('');
   const [jour, setJour] = useState(() => cleSemaine(new Date()));
+  const [liste, setListe] = useState<boolean | null>(null); // toute la liste de la semaine ?
   const [erreur, setErreur] = useState('');
   const [attente, setAttente] = useState(false);
   const [apercu, setApercu] = useState('');
@@ -54,7 +55,7 @@ export function FeuilleTicket({ photo, enregistrer, fermer }: { photo: File; enr
     if (!montant) return setErreur('Écris le total du ticket, par exemple 42,50.');
     if (!jour) return setErreur('Choisis la date du ticket.');
     setAttente(true);
-    const msg = await enregistrer({ photo, magasin: magasin.trim(), total: montant, jour });
+    const msg = await enregistrer({ photo, magasin: magasin.trim(), total: montant, jour, estime: liste ? Math.round(estime * 100) / 100 : null });
     if (!msg) return fermer();
     setAttente(false);
     setErreur(msg);
@@ -70,6 +71,16 @@ export function FeuilleTicket({ photo, enregistrer, fermer }: { photo: File; enr
           <label className="champ"><span>Magasin</span><input value={magasin} maxLength={40} placeholder="Lidl" onChange={(e) => { setMagasin(e.target.value); setErreur(''); }} /></label>
           <label className="champ"><span>Total payé</span><input value={total} inputMode="decimal" placeholder="42,50" onChange={(e) => { setTotal(e.target.value); setErreur(''); }} /></label>
           <label className="champ"><span>Date</span><input type="date" value={jour} max={cleSemaine(new Date())} onChange={(e) => { setJour(e.target.value); setErreur(''); }} /></label>
+          {estime >= 1 && (
+            <div className="toute-liste" role="group" aria-label="C'était toutes les courses de ta liste ?">
+              <strong>C'était toutes les courses de ta liste ?</strong>
+              <span className="petit">Si oui, Popote règle ses prix sur ce magasin.</span>
+              <div>
+                <button type="button" aria-pressed={liste === true} onClick={() => setListe(true)}>Oui</button>
+                <button type="button" aria-pressed={liste === false} onClick={() => setListe(false)}>Non</button>
+              </div>
+            </div>
+          )}
           {erreur && <div className="alerte" role="alert">{erreur}</div>}
           <div className="boutons">
             <button type="button" className="secondaire" disabled={attente} onClick={fermer}>Annuler</button>

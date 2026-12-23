@@ -132,7 +132,7 @@ export default function App() {
       supabase.from('categorie').select('nom').order('nom'),
       supabase.from('rayon_aliment').select('cle, rayon'),
       supabase.from('reglage').select('valeur').maybeSingle(),
-      supabase.from('ticket').select('id, magasin, total, jour, photo'), // erreur tant que supabase/maj-tickets.sql n'est pas collé
+      supabase.from('ticket').select('*'), // erreur tant que supabase/maj-tickets.sql n'est pas collé
     ]);
     enCours.current = false;
     if (m.error || r.error || s.error || c.error || a.error || k.error) {
@@ -323,6 +323,21 @@ export default function App() {
     setRetour({ texte, semaine: sem, places, avant: d!.cases.filter((x) => x.semaine === sem && places.some((p) => p.jour === x.jour && p.moment === x.moment)) });
   }
 
+  // Un plat remplacé par un autre dans toute la semaine (« Voir quoi changer »).
+  function echanger(ancienne: string, nouvelle: string) {
+    const nom = (id: string) => recettes.find((r) => r.id === id)?.nom ?? 'Plat';
+    proposerRetour(`${nom(nouvelle)} remplace ${nom(ancienne)}`, d!.cases.filter((c) => c.semaine === sem && c.recette === ancienne));
+    const mettre = (de: string, a: string) => maj((x) => ({ ...x, cases: x.cases.map((c) => (c.semaine === sem && c.recette === de ? { ...c, recette: a } : c)) }));
+    mettre(ancienne, nouvelle);
+    envois.current = envois.current.then(async () => {
+      const { error } = await supabase.from('case_menu').update({ recette: nouvelle }).match({ semaine: sem, recette: ancienne });
+      if (!error) return;
+      mettre(nouvelle, ancienne);
+      setRetour(null);
+      setMessage(ERREUR);
+    });
+  }
+
   // « Annuler » : les repas touchés redeviennent ce qu'ils étaient. Même file que les déplacements.
   function annuler() {
     if (!retour) return;
@@ -398,7 +413,7 @@ export default function App() {
 
   // Tickets de caisse : personnels, photo dans un dossier privé rangé par membre.
   const tickets: ActionsTickets = {
-    async enregistrer({ photo, ...t }) {
+    async enregistrer({ photo, estime, ...t }) {
       if (!d!.tickets) return 'Les tickets ne sont pas encore prêts : il reste un réglage à faire dans Supabase.';
       let blob: Blob;
       try {
@@ -409,7 +424,10 @@ export default function App() {
       const chemin = `${moi!.id}/${crypto.randomUUID()}.jpg`;
       const { error } = await supabase.storage.from('tickets').upload(chemin, blob, { contentType: 'image/jpeg' });
       if (error) return 'Ticket pas envoyé (réseau ?). Réessaie.';
-      const { data, error: e2 } = await supabase.from('ticket').insert({ ...t, photo: chemin }).select('id, magasin, total, jour, photo').single();
+      const ajouterLigne = (l: object) => supabase.from('ticket').insert(l).select('*').single();
+      let { data, error: e2 } = await ajouterLigne({ ...t, photo: chemin, ...(estime ? { estime } : {}) });
+      // Colonne absente tant que supabase/maj-estimation.sql n'est pas collé : le ticket compte plus que l'estimation.
+      if (e2?.code === 'PGRST204') ({ data, error: e2 } = await ajouterLigne({ ...t, photo: chemin }));
       if (e2) {
         await supabase.storage.from('tickets').remove([chemin]);
         return 'Ticket pas enregistré (réseau ?). Réessaie.';
@@ -577,7 +595,7 @@ export default function App() {
           {param === null && onglet === 'courses' && (
             <Courses semaine={semaine} changerSemaine={changerSemaine} cases={casesSemaine} recettes={recettes}
               ajustements={d.ajustements.filter((a) => a.semaine === sem)} ajuster={ajuster} ajouterIngredients={(id) => setOuverte({ id, ingredients: true })} rayons={d.rayons ?? {}} changerRayon={changerRayon}
-              budget={gouts.budget ?? 0} setBudget={(budget) => changerGouts({ ...gouts, budget })} tickets={d.tickets ?? []} actionsTickets={tickets} />
+              budget={gouts.budget ?? 0} setBudget={(budget) => changerGouts({ ...gouts, budget })} tickets={d.tickets ?? []} actionsTickets={tickets} gouts={gouts} echanger={echanger} />
           )}
 
           <nav className="barre" aria-label="Navigation">

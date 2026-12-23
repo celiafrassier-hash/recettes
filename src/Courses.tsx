@@ -3,12 +3,13 @@ import { RAYONS, type Rayon } from './lib/aliments';
 import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
+import { signaler, type Gouts } from './lib/gouts';
 import { parseLine } from './lib/ingredients';
 import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
-import { niveauPrix, prixParPersonne } from './lib/prix';
+import { estimer, fourchette, niveauPrix, prixParPersonne, reglageMagasin } from './lib/prix';
 import { libelleSemaine } from './lib/semaines';
 import { norm } from './lib/texte';
-import { dansSemaine, euros, somme, type Ticket } from './lib/tickets';
+import { euros, type Ticket } from './lib/tickets';
 import { Poignee, usePoignee } from './Poignee';
 import { nomSemaine } from './Menu';
 import Tickets, { FeuilleTicket, IconePhoto, IconeTicket, PrendreTicket, type ActionsTickets } from './Tickets';
@@ -22,6 +23,7 @@ type Props = {
   changerRayon: (nom: string, rayon: Rayon) => void;
   budget: number; setBudget: (n: number) => void; // par semaine, 0 = pas de budget
   tickets: Ticket[]; actionsTickets: ActionsTickets;
+  gouts: Gouts; echanger: (ancienne: string, nouvelle: string) => void;
 };
 
 // Petite fête quand tout est coché : des confettis tombent une fois (coupés si le téléphone demande moins d'animations).
@@ -57,22 +59,29 @@ function useGlisse(cles: string) {
 
 const FONDS_RAYON: Record<Rayon, string> = { fl: '#E4EFE3', cr: '#E1E8F5', po: '#F8E3D9', ep: '#F3E9CF', su: '#DDEEF0', autre: '#E7E8E4' };
 
-function Budget({ budget, paye, ouvrir }: { budget: number; paye: number; ouvrir: () => void }) {
-  const trop = budget > 0 && paye > budget;
-  const part = !budget ? 0 : (trop ? budget / paye : paye / budget) * 100;
+const autour = (n: number) => Math.max(1, n < 20 ? Math.round(n) : Math.round(n / 5) * 5);
+
+function Budget({ budget, total, sansPrix, ouvrir }: { budget: number; total: number; sansPrix: number; ouvrir: () => void }) {
+  const trop = depasse(budget, total);
+  const part = !budget ? 0 : (trop ? budget / total : total / budget) * 100;
+  const [bas, haut] = fourchette(total);
   return (
     <button className="budget-ligne" onClick={ouvrir}>
       <span className="rond-budget" aria-hidden="true" style={{ background: `conic-gradient(var(--encre) ${part}%, ${trop ? 'var(--accent)' : '#dce3d6'} 0)` }} />
       <span>
-        {budget || paye ? `${euros(paye)} payé${paye >= 2 ? 's' : ''}` : 'Mon budget'}
-        <small className={trop ? 'trop' : undefined}>{!budget ? 'Choisir un budget par semaine' : trop ? `${euros(Math.round((paye - budget) * 100) / 100)} de trop, budget ${euros(budget)}` : `Reste ${euros(Math.round((budget - paye) * 100) / 100)} sur ${euros(budget)}`}</small>
+        {total ? `${bas} à ${haut} €` : 'Mon budget'}
+        <small className={trop ? 'trop' : undefined}>
+          {!budget ? 'Choisir un budget par semaine' : !total ? `${euros(budget)} par semaine` : trop ? `Environ ${autour(total - budget)} € de trop pour ${euros(budget)}` : `Dans ton budget de ${euros(budget)}`}
+        </small>
+        {sansPrix > 0 && <small>{sansPrix} article{sansPrix > 1 ? 's' : ''} sans prix</small>}
       </span>
       <span aria-hidden="true">›</span>
     </button>
   );
 }
+const depasse = (budget: number, total: number) => budget > 0 && total > budget + 2;
 
-function FeuilleBudget({ budget, setBudget, fermer }: { budget: number; setBudget: (n: number) => void; fermer: () => void }) {
+function FeuilleBudget({ budget, setBudget, sansPrix, magasin, fermer }: { budget: number; setBudget: (n: number) => void; sansPrix: string[]; magasin: ReturnType<typeof reglageMagasin>; fermer: () => void }) {
   return (
     <div className="voile" onClick={fermer}>
       <div role="dialog" aria-label="Mon budget" className="feuille" onClick={(e) => e.stopPropagation()}>
@@ -86,17 +95,55 @@ function FeuilleBudget({ budget, setBudget, fermer }: { budget: number; setBudge
             <button aria-label="Plus 5 euros" disabled={budget >= 995} onClick={() => setBudget(budget ? budget + 5 : 50)}>+</button>
           </span>
         </div>
-        <p className="petit">Popote le compare à ce que tu as payé sur les tickets de la semaine. Toi seule le vois.</p>
+        <p className="petit">Le prix de ta liste est une estimation. Popote compte les paquets entiers. Tu as déjà un article chez toi ? Retire-le de la liste, son prix part aussi.</p>
+        <p className="petit">{magasin ? `Prix réglés sur ${magasin.magasin}, avec ${magasin.nombre} ticket${magasin.nombre > 1 ? 's' : ''}.` : 'Ce sont des prix moyens en France. Prends tes tickets en photo : Popote se règle sur ton magasin.'}</p>
+        {sansPrix.length > 0 && <p className="petit">Pas comptés, faute de prix : {sansPrix.join(', ')}.</p>}
         <button className="principal plein" onClick={fermer}>OK</button>
       </div>
     </div>
   );
 }
 
-export default function Courses({ semaine, changerSemaine, cases, recettes, ajustements, ajuster, ajouterIngredients, rayons, changerRayon, budget, setBudget, tickets, actionsTickets }: Props) {
+const A_PART = ['Dessert', 'Petit-déj'];
+// Les 3 plats les plus chers, avec des recettes du carnet qui font vraiment baisser la liste.
+function FeuilleChanger({ plats, recettes, gouts, prixSi, echanger, fermer }: { plats: { r: Recette; prix: number }[]; recettes: Recette[]; gouts: Gouts; prixSi: (ancienne?: string, nouvelle?: string) => number; echanger: Props['echanger']; fermer: () => void }) {
+  const actuel = prixSi();
+  const auMenu = new Set(plats.map((p) => p.r.id));
+  const libres = recettes.filter((r) => !auMenu.has(r.id) && r.ingredients.length).filter((r) => { const s = signaler(r, gouts); return !s.regime.length && !s.evite.length; })
+    .map((r) => ({ r, prix: prixParPersonne(r.ingredients)! }));
+  const propositions = plats.slice(0, 3).map((p) => {
+    const commun = (r: Recette) => Number(r.categories.some((c) => p.r.categories.includes(c)));
+    const mieux = libres.filter((x) => x.prix < p.prix && A_PART.every((c) => x.r.categories.includes(c) === p.r.categories.includes(c)))
+      .sort((a, b) => commun(b.r) - commun(a.r) || a.prix - b.prix).slice(0, 6)
+      .map(({ r }) => ({ r, gain: actuel - prixSi(p.r.id, r.id) })).filter((x) => x.gain >= 2).slice(0, 2);
+    return { ...p, mieux };
+  });
+  return (
+    <div className="voile" onClick={fermer}>
+      <div role="dialog" aria-label="Quoi changer" className="feuille" onClick={(e) => e.stopPropagation()}>
+        <div className="poignee" />
+        <h2>Quoi changer ?</h2>
+        <p className="petit">Tes plats les plus chers cette semaine. Touche une recette pour la mettre à la place dans ton menu.</p>
+        {propositions.map(({ r, prix, mieux }) => (
+          <div key={r.id} className="a-changer">
+            <strong>{r.nom} · {niveauPrix(prix)}</strong>
+            {mieux.map((m) => (
+              <button key={m.r.id} onClick={() => echanger(r.id, m.r.id)}><span>{m.r.nom}</span><small>environ {autour(m.gain)} € de moins</small></button>
+            ))}
+            {mieux.length === 0 && <span className="petit">Rien de moins cher dans le carnet pour l'instant.</span>}
+          </div>
+        ))}
+        <button className="secondaire plein" onClick={fermer}>Fermer</button>
+      </div>
+    </div>
+  );
+}
+
+export default function Courses({ semaine, changerSemaine, cases, recettes, ajustements, ajuster, ajouterIngredients, rayons, changerRayon, budget, setBudget, tickets, actionsTickets, gouts, echanger }: Props) {
   const [galerie, setGalerie] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null); // ticket pris en photo, à compléter
   const [regler, setRegler] = useState(false);
+  const [changer, setChanger] = useState(false);
   const [seul, setSeul] = useState<string | null>(null);
   const [ajout, setAjout] = useState('');
   const [corrige, setCorrige] = useState<{ cle: string; texte: string } | null>(null);
@@ -106,6 +153,11 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const menu = cases.map((c) => ({ recette: c.plaisir ? 'plaisir' : c.recette!, personnes: c.personnes, note: cases.find((x) => x.jour === c.jour && x.moment === c.moment) === c ? c.note : null }));
   const res = listeCourses(menu, parId, aj, seul ?? undefined);
   const sansIngredients = res.sansIngredients;
+  // Prix de toute la liste, même quand un seul plat est affiché.
+  const magasin = reglageMagasin(tickets);
+  const coef = magasin?.coef ?? 1;
+  const { total: brut, sansPrix } = estimer(listeCourses(menu, parId, aj).lignes);
+  const prixSi = (ancienne?: string, nouvelle?: string) => coef * estimer(listeCourses(menu.map((c) => (nouvelle && c.recette === ancienne ? { ...c, recette: nouvelle } : c)), parId, aj).lignes).total;
   const lignes = res.lignes.map((l) => ({ ...l, rayon: rayons[norm(l.name)] ?? l.rayon }));
   const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r)
     .map((p) => ({ ...p, prix: prixParPersonne(p.r!.ingredients) }))
@@ -145,7 +197,7 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
     if (i && i.unit === l.unit) ajuster(l.cle, { qty: i.qty });
   }
 
-  const feuilleTicket = photo && <FeuilleTicket photo={photo} enregistrer={actionsTickets.enregistrer} fermer={() => setPhoto(null)} />;
+  const feuilleTicket = photo && <FeuilleTicket photo={photo} estime={brut} enregistrer={actionsTickets.enregistrer} fermer={() => setPhoto(null)} />;
   if (galerie) return <><Tickets tickets={tickets} actions={actionsTickets} choisir={setPhoto} retour={() => { setGalerie(false); scrollTo(0, 0); }} />{feuilleTicket}</>;
 
   return (
@@ -157,12 +209,14 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
         <button aria-label="Semaine suivante" onClick={() => changerSemaine(1)}>›</button>
       </div>
 
-      <Budget budget={budget} paye={somme(dansSemaine(tickets, semaine))} ouvrir={() => setRegler(true)} />
+      <Budget budget={budget} total={brut * coef} sansPrix={sansPrix.length} ouvrir={() => setRegler(true)} />
+      {depasse(budget, brut * coef) && plats.length > 0 && <button className="bouton-doux" onClick={() => setChanger(true)}>Voir quoi changer</button>}
       <div className="deux-boutons">
         <PrendreTicket className="bouton-doux" choisir={setPhoto}><IconePhoto />Photo du ticket</PrendreTicket>
         <button className="bouton-doux" onClick={() => { setGalerie(true); scrollTo(0, 0); }}><IconeTicket />Mes tickets{tickets.length > 0 && ` (${tickets.length})`}</button>
       </div>
-      {regler && <FeuilleBudget budget={budget} setBudget={setBudget} fermer={() => setRegler(false)} />}
+      {regler && <FeuilleBudget budget={budget} setBudget={setBudget} sansPrix={sansPrix} magasin={magasin} fermer={() => setRegler(false)} />}
+      {changer && <FeuilleChanger plats={plats.flatMap((p) => (p.prix === null ? [] : [{ r: p.r!, prix: p.prix }]))} recettes={recettes} gouts={gouts} prixSi={prixSi} echanger={echanger} fermer={() => setChanger(false)} />}
       {feuilleTicket}
 
       {libres.length > 0 && (
