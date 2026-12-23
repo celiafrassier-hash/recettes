@@ -201,6 +201,8 @@ input.qty { width: 90px; border: 1.5px solid var(--encre); border-radius: 10px; 
 .confirme { display: flex; flex-direction: column; gap: 10px; }
 .danger { flex: 1; border: 0; background: #9a2b1e; color: #fff; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 100px; background: var(--encre); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; z-index: 20; }
+.toast.retour { display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 6px 8px 6px 18px; }
+.toast.retour button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: 0.6; }
 
 /* Photo du plat */
@@ -346,18 +348,17 @@ button:disabled { opacity: 0.6; }
 .option-colonnes { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--encre); display: grid; place-items: center start; cursor: pointer; }
 .grille-menu > .nom-colonne { align-self: center; }
 .case.separee { opacity: 0.35; }
-.voile-plats { position: fixed; inset: 0; z-index: 6; background: rgba(243, 245, 240, 0.75); touch-action: none; }
-.voile-plats.glisse { background: none; }
-.plats-separes { position: fixed; display: flex; flex-wrap: wrap; gap: 10px; }
-.plat-separe { position: relative; flex: 1 1 120px; max-width: 170px; min-height: 60px; padding: 12px 34px 12px 12px; border-radius: 14px; font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; box-shadow: 0 10px 24px rgba(31, 42, 36, 0.25); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.plat-separe.tenu { z-index: 1; }
-.glisse .plat-separe:not(.tenu) { opacity: 0.4; }
-.plat-separe button { position: absolute; top: -10px; right: -8px; width: 30px; height: 30px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--encre); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
-.plat-separe button::after { content: ''; position: absolute; inset: -9px; }
-.plat-separe.tenu button { display: none; }
+.plat-case.part { opacity: 0.35; }
+.voile-plats { position: fixed; inset: 0; z-index: 6; touch-action: none; }
+.plats-separes { position: fixed; width: min(260px, calc(100vw - 24px)); padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #fff; border-radius: 22px; box-shadow: 0 14px 40px rgba(31, 42, 36, 0.32); }
+.plats-separes.cache-dossier { opacity: 0; }
+.plat-separe { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 4px 4px 4px 14px; border-radius: 14px; font-size: 16px; font-weight: 600; line-height: 1.2; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.plat-separe span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plat-separe button { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--encre); font-size: 22px; line-height: 1; cursor: pointer; }
+.plat-vole { position: fixed; translate: -50% calc(-100% - 22px); max-width: 170px; padding: 10px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; box-shadow: 0 12px 26px rgba(31, 42, 36, 0.32); pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .plat-separe { animation: separe 0.22s ease-out; }
-  @keyframes separe { from { scale: 0.8; opacity: 0.3; } }
+  .plats-separes { animation: separe 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes separe { from { scale: 0.3; opacity: 0.4; } }
 }
 
 /* Carnet : les recettes de qui */
@@ -384,8 +385,6 @@ button:disabled { opacity: 0.6; }
 .case.plusieurs .note-case { margin: 0; padding: 0 6px; }
 .plat-case { flex: 1; border-radius: 10px; padding: 6px 8px; }
 .serre .plat-case { padding: 5px; }
-.aide-plats { flex: 1 1 100%; margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--encre); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.35; }
-.glisse .aide-plats { visibility: hidden; }
 
 /* Recettes qui ne vont pas avec le régime ou les goûts */
 .signal { font-size: 12px; font-weight: 600; color: #7a3a0c; }

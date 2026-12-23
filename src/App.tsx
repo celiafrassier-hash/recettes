@@ -175,6 +175,13 @@ export default function App() {
     const t = setTimeout(() => setMessage(''), 3500);
     return () => clearTimeout(t);
   }, [message]);
+  // Dernier repas déplacé ou supprimé : ce qu'il y avait avant, le temps de toucher « Annuler ».
+  const [retour, setRetour] = useState<{ texte: string; semaine: string; places: { jour: number; moment: Moment }[]; avant: CaseLigne[] } | null>(null);
+  useEffect(() => {
+    if (!retour) return;
+    const t = setTimeout(() => setRetour(null), 6000);
+    return () => clearTimeout(t);
+  }, [retour]);
 
   const membres = habiller(d?.membres ?? []);
   const moi = membres.find((m) => m.email === d?.email);
@@ -266,6 +273,7 @@ export default function App() {
     const repas = d!.cases.filter((x) => x.semaine === sem && x.jour === jour && x.moment === moment);
     const geste = toucher(repas, c);
     if (geste.action === 'deja') return setMessage('Déjà dans ce repas');
+    setRetour(null); // annuler après un ajout effacerait ce plat
     const plaisir = c.recette === 'plaisir';
     // La note est celle du repas : un plat ajouté la reprend.
     const ligne: CaseLigne = { semaine: sem, jour, moment, plat: geste.plat, recette: plaisir ? null : c.recette, plaisir, personnes: c.personnes, note: repas[0]?.note ?? null, ...(plaisir && c.nom ? { nom: c.nom } : {}) };
@@ -287,20 +295,50 @@ export default function App() {
     const lignes = reunir(reste ? depart.map((c) => ({ ...c, note: null })) : depart, arrivee, vers.jour, vers.moment);
     const sans = (c: CaseLigne[]) => c.filter((y) => !part(y) && !du(vers)(y));
     maj((x) => ({ ...x, cases: [...sans(x.cases), ...lignes] }));
+    proposerRetour(`${plat === undefined ? 'Repas' : nomDuPlat(depart[0])} : ${JOURS_LONGS[vers.jour]} ${nomMoment(vers.moment)}`, [de, vers]);
     // Un déplacement à la fois : le suivant ne doit pas doubler celui qui s'enregistre encore.
     return (envois.current = envois.current.then(async () => {
       // Enregistrer l'arrivée avant d'effacer le départ : en cas de coupure, rien n'est perdu.
       const { error } = await supabase.from('case_menu').upsert(lignes);
       if (error) {
         maj((x) => ({ ...x, cases: [...sans(x.cases), ...depart, ...arrivee] }));
+        setRetour(null);
         return setMessage(ERREUR);
       }
       const { error: e2 } = await supabase.from('case_menu').delete().match({ semaine: sem, jour: de.jour, moment: de.moment, ...(plat === undefined ? {} : { plat }) });
       if (e2) {
         maj((x) => ({ ...x, cases: [...x.cases, ...depart] }));
+        setRetour(null);
         setMessage(ERREUR);
       }
     }));
+  }
+
+  const nomDuPlat = (c?: CaseLigne) => (c?.plaisir ? c.nom || 'Plaisir' : recettes.find((r) => r.id === c?.recette)?.nom) ?? 'Plat';
+  function proposerRetour(texte: string, places: { jour: number; moment: Moment }[]) {
+    setMessage('');
+    setRetour({ texte, semaine: sem, places, avant: d!.cases.filter((x) => x.semaine === sem && places.some((p) => p.jour === x.jour && p.moment === x.moment)) });
+  }
+
+  // « Annuler » : les repas touchés redeviennent ce qu'ils étaient. Même file que les déplacements.
+  function annuler() {
+    if (!retour) return;
+    const { semaine, places, avant } = retour;
+    const touche = (x: CaseLigne) => x.semaine === semaine && places.some((p) => p.jour === x.jour && p.moment === x.moment);
+    const apres = d!.cases.filter(touche);
+    const remettre = (lignes: CaseLigne[]) => maj((x) => ({ ...x, cases: [...x.cases.filter((c) => !touche(c)), ...lignes] }));
+    remettre(avant);
+    setRetour(null);
+    envois.current = envois.current.then(async () => {
+      // Remettre avant d'effacer : en cas de coupure, rien n'est perdu.
+      const { error } = await supabase.from('case_menu').upsert(avant);
+      if (error) { remettre(apres); return setMessage(ERREUR); }
+      const enTrop = apres.filter((a) => !avant.some((b) => b.jour === a.jour && b.moment === a.moment && b.plat === a.plat));
+      for (const c of enTrop) {
+        const { error: e2 } = await supabase.from('case_menu').delete().match({ semaine, jour: c.jour, moment: c.moment, plat: c.plat });
+        if (e2) { remettre([...avant, ...enTrop]); return setMessage(ERREUR); }
+      }
+    });
   }
 
   // Retire un plat du repas, ou tout le repas si aucun plat n'est donné.
@@ -308,6 +346,7 @@ export default function App() {
     const cible = plat === undefined ? { semaine: sem, jour, moment } : { semaine: sem, jour, moment, plat };
     const { error } = await supabase.from('case_menu').delete().match(cible);
     if (error) return setMessage(ERREUR);
+    proposerRetour(plat === undefined ? 'Repas supprimé' : `Supprimé : ${nomDuPlat(d!.cases.find((c) => c.semaine === sem && c.jour === jour && c.moment === moment && c.plat === plat))}`, [{ jour, moment }]);
     maj((x) => ({ ...x, cases: x.cases.filter((c) => !(c.semaine === sem && c.jour === jour && c.moment === moment && (plat === undefined || c.plat === plat))) }));
   }
 
@@ -336,6 +375,7 @@ export default function App() {
   }
 
   async function noter(jour: number, moment: Moment, note: string) {
+    setRetour(null);
     const { error } = await supabase.from('case_menu').update({ note: note || null }).match({ semaine: sem, jour, moment });
     if (error) return setMessage(ERREUR);
     maj((x) => ({ ...x, cases: x.cases.map((c) => (c.semaine === sem && c.jour === jour && c.moment === moment ? { ...c, note: note || null } : c)) }));
@@ -514,7 +554,8 @@ export default function App() {
         </>
       ) : null}
 
-      {message && <div className="toast" role="status">{message}</div>}
+      {message ? <div className="toast" role="status">{message}</div>
+        : retour && <div className="toast retour" role="status"><span>{retour.texte}</span><button onClick={annuler}>Annuler</button></div>}
     </main>
   );
 }

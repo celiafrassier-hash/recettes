@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Categories } from './Carnet';
 import { ZoneFautes } from './ZoneFautes';
 import { chercher, couleurDe, couleursSemaine, type Recette } from './lib/carnet';
@@ -54,9 +54,10 @@ export default function Menu({ personnes, semaine, changerSemaine, cases, recett
   const nomPlat = (c: CaseLigne) => (c.plaisir ? (c.nom ? `✎ ${c.nom}` : 'Plaisir') : nom(c.recette)?.nom ?? '') + (c.personnes > 1 ? ` · ${c.personnes} pers.` : '');
   const plats = ouvert ? repasDe(ouvert) : [];
   const couleurPlat = (c: CaseLigne) => { const r = nom(c.recette); return c.plaisir ? BEIGE : r ? teinte(r) : undefined; };
-  // Repas dont les plats sont séparés (appui long puis lâcher) : on en glisse un, ou on le supprime avec sa croix.
+  // Repas ouvert en grand (appui long puis lâcher) : on en glisse un plat, ou on le supprime avec sa croix.
   const [separe, setSepare] = useState<(Place & { b: DOMRect }) | null>(null);
   const [vise, setVise] = useState<Place | null>(null);
+  const [enVol, setEnVol] = useState<number | null>(null); // le plat qu'on glisse : lui seul pâlit dans sa case
   const [choisies, setChoisies] = useState(lireColonnes);
   const [mesNoms, setMesNoms] = useState(lireNoms);
   const [optionCols, setOptionCols] = useState(false);
@@ -196,7 +197,7 @@ export default function Menu({ personnes, semaine, changerSemaine, cases, recett
               const souleve = !!tenu && memePlace(tenu.de, p);
               const visee = (!!tenu && !souleve && memePlace(tenu.cible, p)) || memePlace(vise, p);
               return (
-                <button key={moment} className={['case', c && 'pleine', souleve && 'souleve', visee && 'visee', repas.length > 1 && 'plusieurs', separe && memePlace(separe, p) && 'separee'].filter(Boolean).join(' ')}
+                <button key={moment} className={['case', c && 'pleine', souleve && 'souleve', visee && 'visee', repas.length > 1 && 'plusieurs', memePlace(separe, p) && (enVol === null || repas.length === 1) && 'separee'].filter(Boolean).join(' ')}
                   disabled={passee} data-jour={jour} data-moment={moment}
                   style={{ background: repas.length > 1 ? 'none' : c && couleurPlat(c) }}
                   aria-label={`${j} ${nomMoment(moment)} : ${texte || 'vide'}${c?.note ? ', ' + c.note : ''}`}
@@ -207,7 +208,7 @@ export default function Menu({ personnes, semaine, changerSemaine, cases, recett
                     else if (c) setOuvert(p);
                     else setFeuille(p);
                   }}>
-                  {repas.length > 1 ? repas.map((x) => <span key={x.plat} className="plat-case" style={{ background: couleurPlat(x) }}>{nomPlat(x)}</span>) : texte}
+                  {repas.length > 1 ? repas.map((x) => <span key={x.plat} className={enVol === x.plat && memePlace(separe, p) ? 'plat-case part' : 'plat-case'} style={{ background: couleurPlat(x) }}>{nomPlat(x)}</span>) : texte}
                   {c?.note && <span className="note-case">{c.note}</span>}
                   {!c && !passee && <span className="plus-case" aria-hidden="true">+</span>}
                 </button>
@@ -227,7 +228,7 @@ export default function Menu({ personnes, semaine, changerSemaine, cases, recett
       )}
 
       {separe && repasDe(separe).length > 0 && (
-        <PlatsSepares de={separe} plats={repasDe(separe)} nomPlat={nomPlat} couleur={couleurPlat} viser={setVise}
+        <PlatsSepares de={separe} plats={repasDe(separe)} nomPlat={nomPlat} couleur={couleurPlat} viser={setVise} tenir={setEnVol}
           retirer={(plat) => enlever(separe.jour, separe.moment, plat)}
           deplacer={(vers, plat) => deplacer(separe, vers, plat)}
           fermer={() => { setSepare(null); setVise(null); }} />
@@ -250,50 +251,87 @@ export default function Menu({ personnes, semaine, changerSemaine, cases, recett
   );
 }
 
-// Plats d'un repas posés côte à côte, au-dessus de sa case : en glisser un vers un autre repas, ou × pour le supprimer.
-function PlatsSepares({ de, plats, nomPlat, couleur, viser, retirer, deplacer, fermer }: {
+// Repas ouvert en grand au-dessus de sa case, comme un dossier d'applis : glisser un plat vers un autre repas, ou × pour le supprimer.
+function PlatsSepares({ de, plats, nomPlat, couleur, viser, tenir, retirer, deplacer, fermer }: {
   de: Place & { b: DOMRect }; plats: CaseLigne[]; nomPlat: (c: CaseLigne) => string; couleur: (c: CaseLigne) => string | undefined;
-  viser: (p: Place | null) => void; retirer: (plat: number) => void; deplacer: (vers: Place, plat: number) => void; fermer: () => void;
+  viser: (p: Place | null) => void; tenir: (plat: number | null) => void;
+  retirer: (plat: number) => void; deplacer: (vers: Place, plat: number) => void; fermer: () => void;
 }) {
-  const geste = useRef<{ plat: number; x: number; y: number; zones: Zone[]; cible: Place | null } | null>(null);
-  const [glisse, setGlisse] = useState<number | null>(null);
-  const finir = (e: React.PointerEvent<HTMLElement>) => {
+  const geste = useRef<{ plat: number; x0: number; y0: number; x: number; y: number; leve: boolean; cible: Place | null } | null>(null);
+  const dossier = useRef<HTMLDivElement>(null);
+  const vol = useRef<HTMLDivElement>(null);
+  const [glisse, setGlisse] = useState<CaseLigne | null>(null);
+  // Centré sur la case, sans sortir de l'écran.
+  useLayoutEffect(() => {
+    const el = dossier.current!;
+    const pose = (milieu: number, taille: number, ecran: number) => Math.max(12, Math.min(milieu - taille / 2, ecran - 12 - taille));
+    const x = de.b.left + de.b.width / 2, y = de.b.top + de.b.height / 2;
+    const gauche = pose(x, el.offsetWidth, innerWidth), haut = pose(y, el.offsetHeight, innerHeight);
+    Object.assign(el.style, { left: `${gauche}px`, top: `${haut}px`, transformOrigin: `${x - gauche}px ${y - haut}px` });
+  }, [de, plats.length]);
+  // Le nom du plat reste au-dessus du doigt ; la case dessous est relue à chaque fois, car la page peut défiler.
+  const suivre = () => {
+    const g = geste.current;
+    if (!g?.leve) return;
+    if (vol.current) Object.assign(vol.current.style, { left: `${Math.max(90, Math.min(g.x, innerWidth - 90))}px`, top: `${Math.max(76, g.y)}px` });
+    const c = [...document.querySelectorAll<HTMLElement>('.grille-menu [data-jour]')].find((el) => {
+      const b = el.getBoundingClientRect();
+      return g.x >= b.left && g.x <= b.right && g.y >= b.top && g.y <= b.bottom;
+    });
+    const p = c ? { jour: Number(c.dataset.jour), moment: c.dataset.moment! } : null;
+    const cible = p && !memePlace(p, de) ? p : null;
+    if (cible ? !memePlace(g.cible, cible) : g.cible) { g.cible = cible; viser(cible); }
+  };
+  // Près du haut ou de la barre du bas, la page défile sous le doigt.
+  useEffect(() => {
+    if (!glisse) return;
+    suivre();
+    let image = requestAnimationFrame(function defiler() {
+      const y = geste.current?.y ?? innerHeight / 2;
+      const pas = y < 60 ? -7 : y > innerHeight - 110 ? 7 : 0;
+      if (pas) { scrollBy(0, pas); suivre(); }
+      image = requestAnimationFrame(defiler);
+    });
+    return () => cancelAnimationFrame(image);
+  }, [glisse]);
+  const finir = (e: React.PointerEvent) => {
     const g = geste.current;
     if (!g) return;
     geste.current = null;
-    e.currentTarget.style.translate = '';
     setGlisse(null);
+    tenir(null);
     viser(null);
     if (e.type === 'pointerup' && g.cible) { deplacer(g.cible, g.plat); fermer(); }
   };
-  const largeur = Math.min(innerWidth - 24, plats.length * 150 - 10);
   return (
-    <div className={glisse === null ? 'voile-plats' : 'voile-plats glisse'} onClick={(e) => e.target === e.currentTarget && fermer()}>
-      <div className="plats-separes" role="group" aria-label="Plats du repas" style={{ width: largeur, left: Math.max(12, Math.min(de.b.left, innerWidth - 12 - largeur)), top: Math.max(12, Math.min(de.b.top - 6, innerHeight - 200)) }}>
+    <div className="voile-plats" onClick={(e) => e.target === e.currentTarget && fermer()}>
+      <div ref={dossier} className={glisse ? 'plats-separes cache-dossier' : 'plats-separes'} role="group" aria-label="Plats du repas">
         {plats.map((c) => (
-          <div key={c.plat} className={glisse === c.plat ? 'plat-separe tenu' : 'plat-separe'} style={{ background: couleur(c) }}
+          <div key={c.plat} className="plat-separe" style={{ background: couleur(c) }}
             onPointerDown={(e) => {
               if (e.button || geste.current) return;
               e.currentTarget.setPointerCapture(e.pointerId);
-              const zones = [...document.querySelectorAll<HTMLElement>('.grille-menu [data-jour]')]
-                .map((x) => ({ p: { jour: Number(x.dataset.jour), moment: x.dataset.moment! }, b: x.getBoundingClientRect() })).filter((z) => !memePlace(z.p, de));
-              geste.current = { plat: c.plat, x: e.clientX, y: e.clientY, zones, cible: null };
-              setGlisse(c.plat);
+              geste.current = { plat: c.plat, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, leve: false, cible: null };
             }}
             onPointerMove={(e) => {
               const g = geste.current;
               if (!g) return;
-              e.currentTarget.style.translate = `${e.clientX - g.x}px ${e.clientY - g.y}px`;
-              const cible = g.zones.find(({ b }) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom)?.p ?? null;
-              if (cible !== g.cible) { g.cible = cible; viser(cible); }
+              g.x = e.clientX; g.y = e.clientY;
+              if (!g.leve) {
+                if (Math.hypot(g.x - g.x0, g.y - g.y0) < 6) return;
+                g.leve = true;
+                setGlisse(c);
+                tenir(c.plat);
+              }
+              suivre();
             }}
             onPointerUp={finir} onPointerCancel={finir} onContextMenu={(e) => e.preventDefault()}>
-            {nomPlat(c)}
+            <span>{nomPlat(c)}</span>
             <button aria-label={`Supprimer ${nomPlat(c)} de ce repas`} onPointerDown={(e) => e.stopPropagation()} onClick={() => { retirer(c.plat); if (plats.length === 1) fermer(); }}>×</button>
           </div>
         ))}
-        <p className="aide-plats">Fais glisser un plat vers un autre repas, ou touche sa croix pour le supprimer.</p>
       </div>
+      {glisse && <div ref={vol} className="plat-vole" style={{ background: couleur(glisse) }}>{nomPlat(glisse)}</div>}
     </div>
   );
 }
@@ -371,7 +409,7 @@ function FeuilleRepas({ titre, plats, nomPlat, ajouter, retirer, supprimer, ferm
           <label className="champ"><span>Une note</span>
             <ZoneFautes aria-label="Une note" texte={note} setTexte={setNote} placeholder="+ 200 g haricots verts (va dans les courses)" maxLength={200} /></label>
         </form>
-        <p className="petit">Pour changer un plat de jour : dans le menu, reste appuyée sur le repas. Ses plats se séparent, glisse celui que tu veux.</p>
+        <p className="petit">Pour changer un plat de jour : dans le menu, reste appuyée sur le repas. Il s'ouvre en grand, glisse le plat que tu veux.</p>
         <button className="lien-bouton rouge" onClick={supprimer}>Supprimer le repas</button>
       </div>
     </div>
