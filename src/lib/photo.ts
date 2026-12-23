@@ -8,9 +8,10 @@ export function taille(l: number, h: number, max = COTE_MAX): { l: number; h: nu
   return { l: Math.round(l * r), h: Math.round(h * r) };
 }
 
-export async function reduire(fichier: File): Promise<Blob> {
+// Un ticket garde plus de détails (`max`, `poids`) : il faut pouvoir relire ses petites lignes.
+export async function reduire(fichier: File, max = COTE_MAX, poids = POIDS_MAX): Promise<Blob> {
   const img = await createImageBitmap(fichier); // tient compte de l'orientation de la photo
-  const t = taille(img.width, img.height);
+  const t = taille(img.width, img.height, max);
   const canvas = document.createElement('canvas');
   canvas.width = t.l;
   canvas.height = t.h;
@@ -18,7 +19,7 @@ export async function reduire(fichier: File): Promise<Blob> {
   img.close();
   for (const q of [0.82, 0.7, 0.55, 0.4]) {
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', q));
-    if (blob && (blob.size <= POIDS_MAX || q === 0.4)) return blob;
+    if (blob && (blob.size <= poids || q === 0.4)) return blob;
   }
   throw new Error('photo illisible');
 }

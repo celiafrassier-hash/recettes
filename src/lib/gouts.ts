@@ -2,9 +2,9 @@ import { alimentsDans, infoAliment, mots, nomExact } from './aliments';
 import type { Recette } from './carnet';
 import { norm } from './texte';
 
-// Régime et goûts d'une personne (page Paramètres). Popote signale les recettes, elle n'en cache aucune.
+// Régime, goûts et budget de courses par semaine d'une personne (pages Paramètres et Courses). Popote signale les recettes, elle n'en cache aucune.
 export type Regime = 'vegetarien' | 'pescetarien' | 'vegan' | 'sans-porc';
-export type Gouts = { regimes: Regime[]; autre: { nom: string; aliments: string[] }; evite: string[]; personnes: number };
+export type Gouts = { regimes: Regime[]; autre: { nom: string; aliments: string[] }; evite: string[]; personnes: number; budget?: number };
 export const GOUTS_VIDES: Gouts = { regimes: [], autre: { nom: '', aliments: [] }, evite: [], personnes: 1 };
 
 const PORC = 'porc|filet mignon|lardon|bacon|jambon|jambon cru|mortadelle|chorizo|saucisse|pancetta|guanciale|coppa|speck|saucisson|rillette|boudin|andouille|andouillette|travers|echine|rosette|lard|poitrine fumee|saindou|jambonneau|salami|cervela|chipolata|diot|fromage de tete|pepperoni|nduja|soubressade|fuet|knack|saucisse de strasbourg|saucisse de morteau|rouelle|saute de porc|pate en croute|chair a saucisse';

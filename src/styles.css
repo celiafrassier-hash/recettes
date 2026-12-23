@@ -124,9 +124,10 @@ h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weigh
 .plat > span:first-child { height: 40px; }
 .plat strong { font-size: 12px; line-height: 1.2; padding: 8px 10px 0; }
 .plat .petit { font-size: 11px; padding: 2px 10px 8px; }
-.rayon { display: flex; flex-direction: column; gap: 6px; }
-.articles { background: #fff; border-radius: 16px; box-shadow: 0 1px 2px rgba(31, 42, 36, 0.08); }
-.article { display: flex; align-items: center; border-bottom: 1px solid #eef1ec; }
+.rayon { display: flex; flex-direction: column; gap: 4px; border-radius: 20px; padding: 14px 6px 4px; }
+.rayon h2 { display: flex; justify-content: space-between; align-items: baseline; padding: 0 10px; font-size: 19px; font-weight: 800; }
+.rayon h2 small { font: 600 14px Inter, system-ui, sans-serif; }
+.article { display: flex; align-items: center; border-bottom: 1px solid #1f2a241a; }
 .article:last-child { border-bottom: 0; }
 .cocher { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 14px; border: 0; background: transparent; cursor: pointer; text-align: left; color: var(--encre); font: inherit; }
 .case-a-cocher { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid #9aa596; display: flex; align-items: center; justify-content: center; }
@@ -425,3 +426,23 @@ button:disabled { opacity: 0.6; }
 .param summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .param details p { margin: 0 0 10px; }
 .lien-pdf { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+/* Courses : budget sur une ligne et tickets de caisse. */
+.budget-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 10px 14px; border: 0; border-radius: 18px; background: #fff; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
+.budget-ligne > svg { flex: none; }
+.budget-ligne > span:nth-child(2) { flex: 1; min-width: 0; font: 800 21px/1.2 'Bricolage Grotesque', sans-serif; overflow-wrap: anywhere; }
+.budget-ligne small { flex: none; font: 600 13px/1.4 Inter, system-ui, sans-serif; color: var(--doux); }
+.budget-ligne span small { display: block; }
+.budget-ligne .trop { color: var(--accent); }
+.rond-budget { flex: none; width: 46px; height: 46px; border-radius: 50%; -webkit-mask: radial-gradient(#0000 14px, #000 15px); mask: radial-gradient(#0000 14px, #000 15px); }
+.deux-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bouton-doux { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 8px; border: 0; border-radius: 14px; background: #dce3d6; color: var(--encre); font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.bouton-doux svg { flex: none; }
+.prendre-ticket { position: relative; }
+.prendre-ticket.lien-bouton { display: flex; align-items: center; }
+.prendre-ticket input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.prendre-ticket:focus-within { outline: 3px solid var(--encre); outline-offset: 2px; }
+.mois-tickets { display: flex; flex-direction: column; gap: 8px; }
+.mois-tickets h2 { font-size: 30px; font-weight: 800; }
+.mois-tickets h2 small { display: block; font: 600 14px Inter, system-ui, sans-serif; color: var(--doux); }
+.apercu-ticket { flex: none; width: 100%; height: 150px; object-fit: cover; object-position: top; border-radius: 14px; }
+.photo-ticket { width: 100%; border-radius: 14px; }

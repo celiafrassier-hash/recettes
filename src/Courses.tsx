@@ -5,10 +5,13 @@ import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
 import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
+import { niveauPrix, prixParPersonne } from './lib/prix';
 import { libelleSemaine } from './lib/semaines';
 import { norm } from './lib/texte';
+import { dansSemaine, euros, somme, type Ticket } from './lib/tickets';
 import { Poignee, usePoignee } from './Poignee';
 import { nomSemaine } from './Menu';
+import Tickets, { FeuilleTicket, IconePhoto, IconeTicket, PrendreTicket, type ActionsTickets } from './Tickets';
 
 type Props = {
   semaine: Date; changerSemaine: (d: number) => void;
@@ -17,6 +20,8 @@ type Props = {
   ajouterIngredients: (id: string) => void;
   rayons: Record<string, Rayon>; // rayon choisi à la main, par aliment (norm)
   changerRayon: (nom: string, rayon: Rayon) => void;
+  budget: number; setBudget: (n: number) => void; // par semaine, 0 = pas de budget
+  tickets: Ticket[]; actionsTickets: ActionsTickets;
 };
 
 // Petite fête quand tout est coché : des confettis tombent une fois (coupés si le téléphone demande moins d'animations).
@@ -50,9 +55,48 @@ function useGlisse(cles: string) {
   return ref;
 }
 
-const COULEURS_RAYON: Partial<Record<Rayon, string>> = { fl: '#2F6B4F', cr: '#3A5BA0', po: '#B83C0B', ep: '#7A5A00' };
+const FONDS_RAYON: Record<Rayon, string> = { fl: '#E4EFE3', cr: '#E1E8F5', po: '#F8E3D9', ep: '#F3E9CF', su: '#DDEEF0', autre: '#E7E8E4' };
 
-export default function Courses({ semaine, changerSemaine, cases, recettes, ajustements, ajuster, ajouterIngredients, rayons, changerRayon }: Props) {
+function Budget({ budget, paye, ouvrir }: { budget: number; paye: number; ouvrir: () => void }) {
+  const trop = budget > 0 && paye > budget;
+  const part = !budget ? 0 : (trop ? budget / paye : paye / budget) * 100;
+  return (
+    <button className="budget-ligne" onClick={ouvrir}>
+      <span className="rond-budget" aria-hidden="true" style={{ background: `conic-gradient(var(--encre) ${part}%, ${trop ? 'var(--accent)' : '#dce3d6'} 0)` }} />
+      <span>
+        {budget || paye ? `${euros(paye)} payé${paye >= 2 ? 's' : ''}` : 'Mon budget'}
+        <small className={trop ? 'trop' : undefined}>{!budget ? 'Choisir un budget par semaine' : trop ? `${euros(Math.round((paye - budget) * 100) / 100)} de trop, budget ${euros(budget)}` : `Reste ${euros(Math.round((budget - paye) * 100) / 100)} sur ${euros(budget)}`}</small>
+      </span>
+      <span aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+function FeuilleBudget({ budget, setBudget, fermer }: { budget: number; setBudget: (n: number) => void; fermer: () => void }) {
+  return (
+    <div className="voile" onClick={fermer}>
+      <div role="dialog" aria-label="Mon budget" className="feuille" onClick={(e) => e.stopPropagation()}>
+        <div className="poignee" />
+        <h2>Mon budget</h2>
+        <div className="ligne-titre">
+          <span>Courses, par semaine</span>
+          <span className="personnes">
+            <button aria-label="Moins 5 euros" disabled={!budget} onClick={() => setBudget(Math.max(0, budget - 5))}>−</button>
+            <span aria-live="polite">{budget ? euros(budget) : 'Aucun'}</span>
+            <button aria-label="Plus 5 euros" disabled={budget >= 995} onClick={() => setBudget(budget ? budget + 5 : 50)}>+</button>
+          </span>
+        </div>
+        <p className="petit">Popote le compare à ce que tu as payé sur les tickets de la semaine. Toi seule le vois.</p>
+        <button className="principal plein" onClick={fermer}>OK</button>
+      </div>
+    </div>
+  );
+}
+
+export default function Courses({ semaine, changerSemaine, cases, recettes, ajustements, ajuster, ajouterIngredients, rayons, changerRayon, budget, setBudget, tickets, actionsTickets }: Props) {
+  const [galerie, setGalerie] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null); // ticket pris en photo, à compléter
+  const [regler, setRegler] = useState(false);
   const [seul, setSeul] = useState<string | null>(null);
   const [ajout, setAjout] = useState('');
   const [corrige, setCorrige] = useState<{ cle: string; texte: string } | null>(null);
@@ -63,7 +107,9 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const res = listeCourses(menu, parId, aj, seul ?? undefined);
   const sansIngredients = res.sansIngredients;
   const lignes = res.lignes.map((l) => ({ ...l, rayon: rayons[norm(l.name)] ?? l.rayon }));
-  const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r);
+  const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r)
+    .map((p) => ({ ...p, prix: prixParPersonne(p.r!.ingredients) }))
+    .sort((a, b) => (b.prix ?? -1) - (a.prix ?? -1)); // le plus cher d'abord, ceux qu'on ne sait pas à la fin
   const retires = ajustements.filter((a) => a.retire);
   // Mêmes couleurs que dans le menu de la semaine.
   const teintes = couleursSemaine(cases.flatMap((c) => recettes.find((r) => r.id === c.recette) ?? []));
@@ -99,6 +145,9 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
     if (i && i.unit === l.unit) ajuster(l.cle, { qty: i.qty });
   }
 
+  const feuilleTicket = photo && <FeuilleTicket photo={photo} enregistrer={actionsTickets.enregistrer} fermer={() => setPhoto(null)} />;
+  if (galerie) return <><Tickets tickets={tickets} actions={actionsTickets} choisir={setPhoto} retour={() => { setGalerie(false); scrollTo(0, 0); }} />{feuilleTicket}</>;
+
   return (
     <div className="courses" ref={glisse} data-liste>
       {toutPris && <Confettis />}
@@ -107,6 +156,14 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
         <span><strong>{nomSemaine(semaine)}</strong><span className="petit">{libelleSemaine(semaine)} · par rayon</span></span>
         <button aria-label="Semaine suivante" onClick={() => changerSemaine(1)}>›</button>
       </div>
+
+      <Budget budget={budget} paye={somme(dansSemaine(tickets, semaine))} ouvrir={() => setRegler(true)} />
+      <div className="deux-boutons">
+        <PrendreTicket className="bouton-doux" choisir={setPhoto}><IconePhoto />Photo du ticket</PrendreTicket>
+        <button className="bouton-doux" onClick={() => { setGalerie(true); scrollTo(0, 0); }}><IconeTicket />Mes tickets{tickets.length > 0 && ` (${tickets.length})`}</button>
+      </div>
+      {regler && <FeuilleBudget budget={budget} setBudget={setBudget} fermer={() => setRegler(false)} />}
+      {feuilleTicket}
 
       {libres.length > 0 && (
         <div className="rappel-libres">
@@ -118,11 +175,11 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
 
       {plats.length > 0 ? (
         <div className="plats">
-          {plats.map(({ r, n }) => (
+          {plats.map(({ r, n, prix }) => (
             <button key={r!.id} aria-pressed={seul === r!.id} className={seul && seul !== r!.id ? 'plat pale' : 'plat'} onClick={() => setSeul(seul === r!.id ? null : r!.id)}>
               <span style={{ background: teintes.get(r!.id) }} />
               <strong>{r!.nom}</strong>
-              <span className="petit">{n} portion{n > 1 ? 's' : ''}</span>
+              <span className="petit">{n} portion{n > 1 ? 's' : ''}{prix !== null && ` · ${niveauPrix(prix)}`}</span>
             </button>
           ))}
         </div>
@@ -138,8 +195,8 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
       ))}
 
       {rayonsAffiches.map(({ ry, lignes }) => (
-        <section key={ry} className="rayon" data-rayon={ry}>
-          <span className="etiquette" style={{ color: COULEURS_RAYON[ry] }}>{RAYONS[ry]}</span>
+        <section key={ry} className="rayon" data-rayon={ry} style={{ background: FONDS_RAYON[ry] }}>
+          <h2>{RAYONS[ry]}<small aria-label={`${lignes.filter((l) => l.coche).length} pris sur ${lignes.length}`}>{lignes.filter((l) => l.coche).length} / {lignes.length}</small></h2>
           <div className="articles">
             {lignes.length === 0 && <div className="depot">Lâche ici</div>}
             {lignes.map((l) => {

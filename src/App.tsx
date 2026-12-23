@@ -14,12 +14,14 @@ import { colonnes, JOURS_LONGS, nomMoment, reunir, toucher, type AjLigne, type C
 import { reduire } from './lib/photo';
 import { cleSemaine, lundiDe, semaineParDefaut } from './lib/semaines';
 import { supabase } from './lib/supabase';
+import type { Ticket } from './lib/tickets';
 import Menu from './Menu';
 import Parametres, { PARENTE, TITRES, type Page } from './Parametres';
 import Raccourci from './Raccourci';
+import type { ActionsTickets } from './Tickets';
 
 type Onglet = 'carnet' | 'menu' | 'courses';
-type Donnees = { email: string; membres: (Membre & { email: string })[]; recettes: Recette[]; statuts: Statut[]; cases: CaseLigne[]; ajustements: AjLigne[]; categories?: string[]; rayons?: Record<string, Rayon> };
+type Donnees = { email: string; membres: (Membre & { email: string })[]; recettes: Recette[]; statuts: Statut[]; cases: CaseLigne[]; ajustements: AjLigne[]; categories?: string[]; rayons?: Record<string, Rayon>; tickets?: Ticket[] };
 
 // Copie dans le téléphone : l'appli s'ouvre au magasin sans réseau (§2.6).
 const COPIE = 'popote-copie';
@@ -120,7 +122,7 @@ export default function App() {
       if (!error) localStorage.removeItem(FILE);
     }
     await envoyerGouts();
-    const [m, r, s, c, a, k, ry, rg] = await Promise.all([
+    const [m, r, s, c, a, k, ry, rg, tk] = await Promise.all([
       supabase.from('membre').select('*').order('prenom'), // « * » : marche avant comme après supabase/maj-parametres.sql
       supabase.from('recette').select('*').order('creee_le', { ascending: false }),
       supabase.from('statut').select('*'),
@@ -130,6 +132,7 @@ export default function App() {
       supabase.from('categorie').select('nom').order('nom'),
       supabase.from('rayon_aliment').select('cle, rayon'),
       supabase.from('reglage').select('valeur').maybeSingle(),
+      supabase.from('ticket').select('id, magasin, total, jour, photo'), // erreur tant que supabase/maj-tickets.sql n'est pas collé
     ]);
     enCours.current = false;
     if (m.error || r.error || s.error || c.error || a.error || k.error) {
@@ -140,7 +143,7 @@ export default function App() {
     // Les coches encore en attente gardent le dessus sur ce que dit le serveur.
     const enAttente: AjLigne[] = lire(FILE, []);
     const ajustements = [...a.data.filter((x) => !enAttente.some((y) => y.semaine === x.semaine && y.cle === x.cle)), ...enAttente];
-    const tout = { email, membres: m.data, recettes: r.data, statuts: s.data, cases: c.data, ajustements, categories: k.data.map((x) => x.nom), rayons: Object.fromEntries((ry.data ?? []).map((x) => [x.cle, x.rayon])) };
+    const tout = { email, membres: m.data, recettes: r.data, statuts: s.data, cases: c.data, ajustements, categories: k.data.map((x) => x.nom), rayons: Object.fromEntries((ry.data ?? []).map((x) => [x.cle, x.rayon])), tickets: tk.data ?? undefined };
     ecrire(COPIE, tout);
     setD(tout);
     const attente = lire<GoutsGardes | null>(GOUTS, null);
@@ -393,6 +396,42 @@ export default function App() {
     }
   }
 
+  // Tickets de caisse : personnels, photo dans un dossier privé rangé par membre.
+  const tickets: ActionsTickets = {
+    async enregistrer({ photo, ...t }) {
+      if (!d!.tickets) return 'Les tickets ne sont pas encore prêts : il reste un réglage à faire dans Supabase.';
+      let blob: Blob;
+      try {
+        blob = await reduire(photo, 2000, 700 * 1024);
+      } catch {
+        return 'Cette photo ne peut pas être lue. Essaie une autre.';
+      }
+      const chemin = `${moi!.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await supabase.storage.from('tickets').upload(chemin, blob, { contentType: 'image/jpeg' });
+      if (error) return 'Ticket pas envoyé (réseau ?). Réessaie.';
+      const { data, error: e2 } = await supabase.from('ticket').insert({ ...t, photo: chemin }).select('id, magasin, total, jour, photo').single();
+      if (e2) {
+        await supabase.storage.from('tickets').remove([chemin]);
+        return 'Ticket pas enregistré (réseau ?). Réessaie.';
+      }
+      maj((x) => ({ ...x, tickets: [data, ...(x.tickets ?? [])] }));
+      setMessage('Ticket enregistré ✓');
+    },
+    async lien(t) {
+      const { data } = await supabase.storage.from('tickets').createSignedUrl(t.photo, 300);
+      return data?.signedUrl ?? null;
+    },
+    async supprimer(t) {
+      // La photo d'abord : sans sa ligne, on ne pourrait plus la retrouver pour l'effacer.
+      const { error } = await supabase.storage.from('tickets').remove([t.photo]);
+      const { error: e2 } = error ? { error } : await supabase.from('ticket').delete().eq('id', t.id);
+      if (e2) { setMessage('Ticket pas supprimé (réseau ?). Réessaie.'); return false; }
+      maj((x) => ({ ...x, tickets: x.tickets?.filter((y) => y.id !== t.id) }));
+      setMessage('Ticket supprimé');
+      return true;
+    },
+  };
+
   async function importerEssais() {
     for (const e of essais) {
       const cle = cleLien(e.lien);
@@ -436,6 +475,12 @@ export default function App() {
   }
 
   async function supprimerCompte() {
+    // Les photos des tickets ne partent pas avec le compte : on les efface avant, tant qu'on en a le droit.
+    const { data: siens } = await supabase.from('ticket').select('photo');
+    if (siens?.length) {
+      const { error } = await supabase.storage.from('tickets').remove(siens.map((t) => t.photo));
+      if (error) return setMessage('Compte pas supprimé (réseau ?). Réessaie.');
+    }
     const { error } = await supabase.rpc('supprimer_mon_compte');
     if (error) return setMessage('Compte pas supprimé (réseau ?). Réessaie.');
     localStorage.removeItem(GOUTS);
@@ -531,7 +576,8 @@ export default function App() {
           )}
           {param === null && onglet === 'courses' && (
             <Courses semaine={semaine} changerSemaine={changerSemaine} cases={casesSemaine} recettes={recettes}
-              ajustements={d.ajustements.filter((a) => a.semaine === sem)} ajuster={ajuster} ajouterIngredients={(id) => setOuverte({ id, ingredients: true })} rayons={d.rayons ?? {}} changerRayon={changerRayon} />
+              ajustements={d.ajustements.filter((a) => a.semaine === sem)} ajuster={ajuster} ajouterIngredients={(id) => setOuverte({ id, ingredients: true })} rayons={d.rayons ?? {}} changerRayon={changerRayon}
+              budget={gouts.budget ?? 0} setBudget={(budget) => changerGouts({ ...gouts, budget })} tickets={d.tickets ?? []} actionsTickets={tickets} />
           )}
 
           <nav className="barre" aria-label="Navigation">
