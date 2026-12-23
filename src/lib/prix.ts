@@ -1,7 +1,7 @@
 import { infoAliment, nomExact } from './aliments';
 import type { Ligne } from './courses';
 import type { Ingredient } from './ingredients';
-import { ESTIMES, RELEVES } from './prix-liste';
+import { GROS, OFFICIELS, PEU, PROCHES, RELEVES } from './prix-liste';
 import { norm } from './texte';
 import type { Ticket } from './tickets';
 
@@ -10,10 +10,10 @@ const lire = (texte: string): [string, Prix][] => texte.split(/[;\n]/).map((l) =
   const [nom, kilo, paquet] = l.split('|');
   return [norm(nom), { kilo: Number(kilo), paquet: Number(paquet ?? 0) }];
 });
-export const PRIX = new Map([...lire(ESTIMES), ...lire(RELEVES)]);
+export const PRIX = new Map([RELEVES, PEU, OFFICIELS, GROS, PROCHES].flatMap(lire));
 
-// Plat tout prêt : le prix de la famille de son aliment principal, estimé à la main.
-const FAMILLES = new Map(lire('légume|3.5;salade|8;herbe|50|25;fruit|4;viande|17;volaille|13;poisson|22;fruits de mer|20;laitier|5|250;fromage|15|200;pâtes|4|500;riz|4.4|500;céréale|4|500;surgelé|5|600;végétal|9|200;pâte à tarte|6|230;alcool|9|750;boisson|2|1000;épice|44|42'));
+// Plat tout prêt : le prix du milieu dans la famille de son aliment principal, d’après la liste.
+const FAMILLES = new Map(lire('légume|4.2;salade|5.5;herbe|16|50;fruit|5;viande|16;volaille|11.4;poisson|19.6;fruits de mer|25;laitier|4.2|250;fromage|15.7|200;pâtes|3.9|500;riz|5|500;céréale|4.5|500;surgelé|8.3|600;végétal|15.8|200;pâte à tarte|5.1|230;alcool|13|750;boisson|2.1|1000;épice|60|42'));
 
 const prixDe = (nom: string): Prix | undefined => {
   const info = infoAliment(nom);

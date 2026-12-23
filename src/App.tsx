@@ -323,21 +323,6 @@ export default function App() {
     setRetour({ texte, semaine: sem, places, avant: d!.cases.filter((x) => x.semaine === sem && places.some((p) => p.jour === x.jour && p.moment === x.moment)) });
   }
 
-  // Un plat remplacé par un autre dans toute la semaine (« Voir quoi changer »).
-  function echanger(ancienne: string, nouvelle: string) {
-    const nom = (id: string) => recettes.find((r) => r.id === id)?.nom ?? 'Plat';
-    proposerRetour(`${nom(nouvelle)} remplace ${nom(ancienne)}`, d!.cases.filter((c) => c.semaine === sem && c.recette === ancienne));
-    const mettre = (de: string, a: string) => maj((x) => ({ ...x, cases: x.cases.map((c) => (c.semaine === sem && c.recette === de ? { ...c, recette: a } : c)) }));
-    mettre(ancienne, nouvelle);
-    envois.current = envois.current.then(async () => {
-      const { error } = await supabase.from('case_menu').update({ recette: nouvelle }).match({ semaine: sem, recette: ancienne });
-      if (!error) return;
-      mettre(nouvelle, ancienne);
-      setRetour(null);
-      setMessage(ERREUR);
-    });
-  }
-
   // « Annuler » : les repas touchés redeviennent ce qu'ils étaient. Même file que les déplacements.
   function annuler() {
     if (!retour) return;
@@ -595,7 +580,7 @@ export default function App() {
           {param === null && onglet === 'courses' && (
             <Courses semaine={semaine} changerSemaine={changerSemaine} cases={casesSemaine} recettes={recettes}
               ajustements={d.ajustements.filter((a) => a.semaine === sem)} ajuster={ajuster} ajouterIngredients={(id) => setOuverte({ id, ingredients: true })} rayons={d.rayons ?? {}} changerRayon={changerRayon}
-              budget={gouts.budget ?? 0} setBudget={(budget) => changerGouts({ ...gouts, budget })} tickets={d.tickets ?? []} actionsTickets={tickets} gouts={gouts} echanger={echanger} />
+              budget={gouts.budget ?? 0} setBudget={(budget) => changerGouts({ ...gouts, budget })} tickets={d.tickets ?? []} actionsTickets={tickets} />
           )}
 
           <nav className="barre" aria-label="Navigation">

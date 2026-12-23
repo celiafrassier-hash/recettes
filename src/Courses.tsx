@@ -3,7 +3,6 @@ import { RAYONS, type Rayon } from './lib/aliments';
 import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
-import { signaler, type Gouts } from './lib/gouts';
 import { parseLine } from './lib/ingredients';
 import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
 import { estimer, fourchette, niveauPrix, prixParPersonne, reglageMagasin } from './lib/prix';
@@ -23,7 +22,6 @@ type Props = {
   changerRayon: (nom: string, rayon: Rayon) => void;
   budget: number; setBudget: (n: number) => void; // par semaine, 0 = pas de budget
   tickets: Ticket[]; actionsTickets: ActionsTickets;
-  gouts: Gouts; echanger: (ancienne: string, nouvelle: string) => void;
 };
 
 // Petite fête quand tout est coché : des confettis tombent une fois (coupés si le téléphone demande moins d'animations).
@@ -62,7 +60,7 @@ const FONDS_RAYON: Record<Rayon, string> = { fl: '#E4EFE3', cr: '#E1E8F5', po: '
 const autour = (n: number) => Math.max(1, n < 20 ? Math.round(n) : Math.round(n / 5) * 5);
 
 function Budget({ budget, total, sansPrix, ouvrir }: { budget: number; total: number; sansPrix: number; ouvrir: () => void }) {
-  const trop = depasse(budget, total);
+  const trop = budget > 0 && total > budget + 2;
   const part = !budget ? 0 : (trop ? budget / total : total / budget) * 100;
   const [bas, haut] = fourchette(total);
   return (
@@ -79,7 +77,6 @@ function Budget({ budget, total, sansPrix, ouvrir }: { budget: number; total: nu
     </button>
   );
 }
-const depasse = (budget: number, total: number) => budget > 0 && total > budget + 2;
 
 function FeuilleBudget({ budget, setBudget, sansPrix, magasin, fermer }: { budget: number; setBudget: (n: number) => void; sansPrix: string[]; magasin: ReturnType<typeof reglageMagasin>; fermer: () => void }) {
   return (
@@ -104,46 +101,10 @@ function FeuilleBudget({ budget, setBudget, sansPrix, magasin, fermer }: { budge
   );
 }
 
-const A_PART = ['Dessert', 'Petit-déj'];
-// Les 3 plats les plus chers, avec des recettes du carnet qui font vraiment baisser la liste.
-function FeuilleChanger({ plats, recettes, gouts, prixSi, echanger, fermer }: { plats: { r: Recette; prix: number }[]; recettes: Recette[]; gouts: Gouts; prixSi: (ancienne?: string, nouvelle?: string) => number; echanger: Props['echanger']; fermer: () => void }) {
-  const actuel = prixSi();
-  const auMenu = new Set(plats.map((p) => p.r.id));
-  const libres = recettes.filter((r) => !auMenu.has(r.id) && r.ingredients.length).filter((r) => { const s = signaler(r, gouts); return !s.regime.length && !s.evite.length; })
-    .map((r) => ({ r, prix: prixParPersonne(r.ingredients)! }));
-  const propositions = plats.slice(0, 3).map((p) => {
-    const commun = (r: Recette) => Number(r.categories.some((c) => p.r.categories.includes(c)));
-    const mieux = libres.filter((x) => x.prix < p.prix && A_PART.every((c) => x.r.categories.includes(c) === p.r.categories.includes(c)))
-      .sort((a, b) => commun(b.r) - commun(a.r) || a.prix - b.prix).slice(0, 6)
-      .map(({ r }) => ({ r, gain: actuel - prixSi(p.r.id, r.id) })).filter((x) => x.gain >= 2).slice(0, 2);
-    return { ...p, mieux };
-  });
-  return (
-    <div className="voile" onClick={fermer}>
-      <div role="dialog" aria-label="Quoi changer" className="feuille" onClick={(e) => e.stopPropagation()}>
-        <div className="poignee" />
-        <h2>Quoi changer ?</h2>
-        <p className="petit">Tes plats les plus chers cette semaine. Touche une recette pour la mettre à la place dans ton menu.</p>
-        {propositions.map(({ r, prix, mieux }) => (
-          <div key={r.id} className="a-changer">
-            <strong>{r.nom} · {niveauPrix(prix)}</strong>
-            {mieux.map((m) => (
-              <button key={m.r.id} onClick={() => echanger(r.id, m.r.id)}><span>{m.r.nom}</span><small>environ {autour(m.gain)} € de moins</small></button>
-            ))}
-            {mieux.length === 0 && <span className="petit">Rien de moins cher dans le carnet pour l'instant.</span>}
-          </div>
-        ))}
-        <button className="secondaire plein" onClick={fermer}>Fermer</button>
-      </div>
-    </div>
-  );
-}
-
-export default function Courses({ semaine, changerSemaine, cases, recettes, ajustements, ajuster, ajouterIngredients, rayons, changerRayon, budget, setBudget, tickets, actionsTickets, gouts, echanger }: Props) {
+export default function Courses({ semaine, changerSemaine, cases, recettes, ajustements, ajuster, ajouterIngredients, rayons, changerRayon, budget, setBudget, tickets, actionsTickets }: Props) {
   const [galerie, setGalerie] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null); // ticket pris en photo, à compléter
   const [regler, setRegler] = useState(false);
-  const [changer, setChanger] = useState(false);
   const [seul, setSeul] = useState<string | null>(null);
   const [ajout, setAjout] = useState('');
   const [corrige, setCorrige] = useState<{ cle: string; texte: string } | null>(null);
@@ -157,7 +118,6 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const magasin = reglageMagasin(tickets);
   const coef = magasin?.coef ?? 1;
   const { total: brut, sansPrix } = estimer(listeCourses(menu, parId, aj).lignes);
-  const prixSi = (ancienne?: string, nouvelle?: string) => coef * estimer(listeCourses(menu.map((c) => (nouvelle && c.recette === ancienne ? { ...c, recette: nouvelle } : c)), parId, aj).lignes).total;
   const lignes = res.lignes.map((l) => ({ ...l, rayon: rayons[norm(l.name)] ?? l.rayon }));
   const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r)
     .map((p) => ({ ...p, prix: prixParPersonne(p.r!.ingredients) }))
@@ -208,15 +168,12 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
         <span><strong>{nomSemaine(semaine)}</strong><span className="petit">{libelleSemaine(semaine)} · par rayon</span></span>
         <button aria-label="Semaine suivante" onClick={() => changerSemaine(1)}>›</button>
       </div>
-
       <Budget budget={budget} total={brut * coef} sansPrix={sansPrix.length} ouvrir={() => setRegler(true)} />
-      {depasse(budget, brut * coef) && plats.length > 0 && <button className="bouton-doux" onClick={() => setChanger(true)}>Voir quoi changer</button>}
       <div className="deux-boutons">
         <PrendreTicket className="bouton-doux" choisir={setPhoto}><IconePhoto />Photo du ticket</PrendreTicket>
         <button className="bouton-doux" onClick={() => { setGalerie(true); scrollTo(0, 0); }}><IconeTicket />Mes tickets{tickets.length > 0 && ` (${tickets.length})`}</button>
       </div>
       {regler && <FeuilleBudget budget={budget} setBudget={setBudget} sansPrix={sansPrix} magasin={magasin} fermer={() => setRegler(false)} />}
-      {changer && <FeuilleChanger plats={plats.flatMap((p) => (p.prix === null ? [] : [{ r: p.r!, prix: p.prix }]))} recettes={recettes} gouts={gouts} prixSi={prixSi} echanger={echanger} fermer={() => setChanger(false)} />}
       {feuilleTicket}
 
       {libres.length > 0 && (
@@ -247,7 +204,6 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
           <button className="souligne" onClick={() => ajouterIngredients(id)}>Les ajouter</button>
         </div>
       ))}
-
       {rayonsAffiches.map(({ ry, lignes }) => (
         <section key={ry} className="rayon" data-rayon={ry} style={{ background: FONDS_RAYON[ry] }}>
           <h2>{RAYONS[ry]}<small aria-label={`${lignes.filter((l) => l.coche).length} pris sur ${lignes.length}`}>{lignes.filter((l) => l.coche).length} / {lignes.length}</small></h2>
@@ -280,7 +236,6 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
           </div>
         </section>
       ))}
-
       <form className="ajout-article" onSubmit={ajouterArticle}>
         <label className="cache" htmlFor="ajout-article">Ajouter un article</label>
         <ZoneFautes id="ajout-article" texte={ajout} setTexte={setAjout} placeholder="Ajouter un article (ex. 2 baguettes)" />
