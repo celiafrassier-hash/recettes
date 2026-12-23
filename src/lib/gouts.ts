@@ -7,7 +7,7 @@ export type Regime = 'vegetarien' | 'pescetarien' | 'vegan' | 'sans-porc';
 export type Gouts = { regimes: Regime[]; autre: { nom: string; aliments: string[] }; evite: string[]; personnes: number };
 export const GOUTS_VIDES: Gouts = { regimes: [], autre: { nom: '', aliments: [] }, evite: [], personnes: 1 };
 
-const PORC = 'porc|filet mignon|lardon|bacon|jambon|jambon cru|mortadelle|chorizo|saucisse|pancetta|guanciale|coppa|speck|saucisson|rillette|boudin|andouille|andouillette|travers|echine|rosette';
+const PORC = 'porc|filet mignon|lardon|bacon|jambon|jambon cru|mortadelle|chorizo|saucisse|pancetta|guanciale|coppa|speck|saucisson|rillette|boudin|andouille|andouillette|travers|echine|rosette|lard|poitrine fumee|saindou|jambonneau|salami|cervela|chipolata|diot|fromage de tete|pepperoni|nduja|soubressade|fuet|knack|saucisse de strasbourg|saucisse de morteau|rouelle|saute de porc|pate en croute|chair a saucisse';
 const VIANDE = `${PORC}|gesier|foie|foie gras|lapin|caille|pintade|cheval|charcuterie|kefta|bresaola|pate de campagne|gelatine`;
 const MER = 'anchoi|surimi|lotte|raie|sole|crabe|homard|langoustine|gamba|huitre|sauce huitre|nuoc-mam|poulpe|seiche|encornet|oeuf de lompe|tarama|hareng|rouget';
 export const REGIMES: { id: Regime; nom: string; detail: string; familles: string[]; noms: string }[] = [
@@ -66,8 +66,9 @@ export function contient(texte: string, aliment: string): boolean {
     return x === a || (x.startsWith(`${a} `) && !/^(de|du|d|a|au)\b/.test(x.slice(a.length + 1)))
       || (x.endsWith(` ${a}`) && !LOIN.test(x) && (TIRES.test(x) || norm(infoAliment(aliment)?.famille ?? '') === norm(i.famille)));
   })) return true;
-  // Aliment inconnu du dictionnaire (« bière ») : on cherche le mot.
-  return !infoAliment(aliment) && dans(t, a) && !LOIN.test(t);
+  // Aliment inconnu du dictionnaire, ou plat tout prêt (« cheesecake ») : on cherche le mot.
+  const connu = infoAliment(aliment);
+  return (!connu || !!connu.pret) && dans(t, a) && !LOIN.test(t);
 }
 
 // Ce que Popote comprend d'un aliment écrit à la main, à montrer tout de suite ; '' = elle ne le connaît pas.

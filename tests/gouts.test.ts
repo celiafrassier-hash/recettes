@@ -9,7 +9,7 @@ describe('régimes', () => {
   it('végétarien', () => expect(reg('vegetarien', 'lardons', 'crevettes', 'œufs', 'crème', 'lardons végétaux', 'steak de soja', 'bouillon de volaille', 'bouillon de légumes', 'gélatine')).toEqual(['lardons', 'crevettes', 'bouillon de volaille', 'gélatine']));
   it('pescétarien', () => expect(reg('pescetarien', 'saumon', 'poulet', 'anchois')).toEqual(['poulet']));
   it('végan', () => expect(reg('vegan', 'œufs', 'beurre', 'lait de coco', "lait d'avoine", 'miel', 'parmesan', 'tomate', 'beurre de cacahuète')).toEqual(['œufs', 'beurre', 'miel', 'parmesan']));
-  it('sans porc', () => expect(reg('sans-porc', 'jambon', 'jambon de dinde', 'chorizo', 'steak haché', 'pancetta')).toEqual(['jambon', 'chorizo', 'pancetta']));
+  it('sans porc', () => expect(reg('sans-porc', 'jambon', 'jambon de dinde', 'chorizo', 'steak haché', 'pancetta', 'saindoux', 'chipolatas')).toEqual(['jambon', 'chorizo', 'pancetta', 'saindoux', 'chipolatas']));
   it('sans ingrédients : lit le nom', () => expect(signaler({ nom: 'Curry de porc', ingredients: [] }, { ...GOUTS_VIDES, regimes: ['sans-porc'] }).regime).toEqual(['Curry de porc']));
   it('sans réglage : rien', () => expect(signaler(rec('porc', 'œufs'), GOUTS_VIDES)).toEqual({ regime: [], evite: [] }));
 });

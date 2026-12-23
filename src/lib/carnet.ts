@@ -185,8 +185,10 @@ export function oubliesDans(r: Pick<Recette, 'nom' | 'ingredients' | 'etapes'>):
   const plat = ` ${norm(r.nom)} `;
   const deja = r.ingredients.map((i) => ` ${norm(i.name)} `);
   const noms = new Set(r.ingredients.map((i) => infoAliment(i.name)?.nom));
+  // « crème » dans les ingrédients, « crème chantilly » dans les étapes : c'est la même.
+  const variante = (nom: string) => [...noms].some((n) => n && norm(nom).startsWith(`${norm(n)} `));
   return alimentsDans(r.etapes)
-    .filter((a) => !a.basique && !noms.has(a.nom) && !plat.includes(` ${norm(a.nom)} `) && !deja.some((d) => d.includes(` ${norm(a.nom)} `)))
+    .filter((a) => !a.basique && !noms.has(a.nom) && !variante(a.nom) && !plat.includes(` ${norm(a.nom)} `) && !deja.some((d) => d.includes(` ${norm(a.nom)} `)))
     .map((a) => a.nom);
 }
 

@@ -1,4 +1,4 @@
-import { mots, motsFrancais } from './aliments.ts';
+import { mots, motsFrancais, motsPlats, SANS_ACCENT } from './aliments.ts';
 
 // Fautes de frappe dans les ingrédients et les étapes (« tomtae » → « tomate »). Un mot inconnu qui ne ressemble à rien
 // (Boursin, Skyr) n'est pas une faute : sans correction à proposer, on ne souligne pas.
@@ -71,7 +71,7 @@ const VERBES_IR = `réparti pétri blanchi blondi roussi rôti durci épaissi ap
 
 const cle = (w: string) => w.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/\p{M}/gu, '');
 const pluriels = (w: string) => (/[sxz]$/.test(w) ? [w] : [w, w + 's']);
-const CONNUS = new Set([...mots.flatMap((m) => m.match(/\p{L}+/gu) ?? []), ...motsFrancais, ...COURANTS, ...PHRASES, ...VERBES, ...VERBES_IR].flatMap(pluriels).map(cle));
+const CONNUS = new Set([...mots.flatMap((m) => m.match(/\p{L}+/gu) ?? []), ...motsPlats, ...motsFrancais, ...COURANTS, ...PHRASES, ...VERBES, ...VERBES_IR].flatMap(pluriels).map(cle));
 const CIBLES = [...new Set([...motsFrancais, ...PHRASES, ...VERBES.filter((v) => /(er|ez|e)$/.test(v)), ...VERBES_IR.filter((v) => /(r|ssez)$/.test(v))].filter((w) => w.length > 3).map((w) => w.toLowerCase()).flatMap(pluriels))].map((bon) => ({ cle: cle(bon), bon }));
 const connu = (m: string) => CONNUS.has(m) || CONNUS.has(m.replace(/(?<!s)[sx]$/, ''));
 // Accents oubliés (« epinard ») : le mot sans accent, s'il n'existe pas tel quel en français. Deux possibles (émincé, émince) : celui du dictionnaire.
@@ -82,6 +82,7 @@ for (const w of [...motsFrancais, ...COURANTS, ...PHRASES, ...VERBES, ...VERBES_
   if (k === oe(m)) ACCENTS.set(k, null);
   else if (!ACCENTS.has(k)) ACCENTS.set(k, m);
 }
+for (const w of SANS_ACCENT) ACCENTS.set(w, null); // « le sable », « elle fera »
 // La grande liste de français (Lexique, 59 000 mots) se charge à part, pour ne pas ralentir l'ouverture de l'appli.
 // Avant qu'elle arrive, rien n'est souligné. Une ligne par niveau de fréquence ; la dernière : connus, jamais proposés.
 const NIVEAUX: Map<string, string>[] = [];
