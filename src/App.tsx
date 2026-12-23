@@ -16,6 +16,8 @@ import { cleSemaine, lundiDe, semaineParDefaut } from './lib/semaines';
 import { supabase } from './lib/supabase';
 import type { Ticket } from './lib/tickets';
 import Menu from './Menu';
+import { couper } from './lib/notifs';
+import Nouveautes from './Nouveautes';
 import Parametres, { PARENTE, TITRES, type Page } from './Parametres';
 import Raccourci from './Raccourci';
 import type { ActionsTickets } from './Tickets';
@@ -468,6 +470,7 @@ export default function App() {
   async function deconnecter() {
     clearTimeout(envoiGouts.current);
     await envoyerGouts();
+    await couper();
     await supabase.auth.signOut({ scope: 'local' });
     for (const cle of [COPIE, FILE, GOUTS]) localStorage.removeItem(cle);
     setD(null);
@@ -598,6 +601,7 @@ export default function App() {
               mettreAuMenu={(personnes) => { setChoix({ recette: fiche.id, personnes }); setSemaine(semaineParDefaut(new Date())); setOuverte(null); setOnglet('menu'); }}
               fermer={() => setOuverte(null)} />
           )}
+          {!ajout && !fiche && param === null && <Nouveautes signaler={() => allerParam('bug')} dire={setMessage} />}
           {raccourci && <Raccourci fermer={() => setRaccourci(false)} />}
           {ajout && <Ajout lienPartage={ajout.lien} recettes={recettes} ouvrir={(id) => { setAjout(null); setOuverte({ id }); }} ajouter={ajouter} fermer={() => setAjout(null)} />}
         </>

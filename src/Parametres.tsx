@@ -5,14 +5,15 @@ import { useDescendre } from './Poignee';
 import { ZoneFautes } from './ZoneFautes';
 import { TEINTES, type Membre, type Recette } from './lib/carnet';
 import { REGIMES, reconnu, type Gouts } from './lib/gouts';
+import { activer, actives, couper, lireServeur, possible, type Serveur } from './lib/notifs';
 import { carnetPdf } from './lib/pdf';
 import { supabase } from './lib/supabase';
 import { norm } from './lib/texte';
 
-export type Page = '' | 'profil' | 'regime' | 'autre' | 'evite' | 'pers' | 'membres' | 'export' | 'faq' | 'bug' | 'conf' | 'cgu';
+export type Page = '' | 'profil' | 'regime' | 'autre' | 'evite' | 'pers' | 'membres' | 'export' | 'notifs' | 'faq' | 'bug' | 'conf' | 'cgu';
 export const TITRES: Record<Page, string> = {
   '': 'Paramètres', profil: 'Mon profil', regime: 'Mon régime', autre: 'Autre régime', evite: 'Je n’aime pas', pers: 'Je cuisine pour',
-  membres: 'Les membres', export: 'Mes recettes en PDF', faq: 'Questions fréquentes', bug: 'Signaler un problème', conf: 'Confidentialité', cgu: 'Conditions',
+  membres: 'Les membres', export: 'Mes recettes en PDF', notifs: 'Notifications', faq: 'Questions fréquentes', bug: 'Signaler un problème', conf: 'Confidentialité', cgu: 'Conditions',
 };
 // La flèche de retour remonte d'un cran.
 export const PARENTE: Partial<Record<Page, Page>> = { autre: 'regime' };
@@ -26,6 +27,7 @@ const DESSINS = {
   bug: <path d="M4 5h16v11H9l-5 4z" />,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   texte: <path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7" />,
+  cloche: <path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" />,
   va: <path d="M9 6l6 6-6 6" />,
 };
 const Ico = ({ n, t = 20 }: { n: keyof typeof DESSINS; t?: number }) => (
@@ -100,6 +102,7 @@ export default function Parametres(p: Props) {
     </div>
   );
   if (page === 'export') return <ExportPdf recettes={recettes} />;
+  if (page === 'notifs') return <Notifs dire={dire} />;
   if (page === 'faq') return (
     <div className="param">
       <div className="liste-param">{FAQ.map(([q, r]) => <details key={q}><summary>{q}</summary><p>{r}</p></details>)}</div>
@@ -111,6 +114,7 @@ export default function Parametres(p: Props) {
     ['Ce que les autres membres voient', 'Tes recettes, leurs photos, ton prénom, ton adresse mail et les recettes que tu as déjà faites.'],
     ['Ce que toi seule vois', 'Ton menu, tes courses, ton régime et tes goûts.'],
     ['Ce qu’on ne fait pas', 'Aucune publicité, aucune revente de tes données.'],
+    ['Les notifications', 'Si tu les acceptes, Popote garde l’adresse d’envoi de ton téléphone. Elle est effacée quand tu les coupes.'],
     ['Tout effacer', 'Dans Mon profil : Supprimer mon compte.'],
   ]} />;
   if (page === 'cgu') return <Texte lignes={[
@@ -134,6 +138,7 @@ export default function Parametres(p: Props) {
       <div className="liste-param">
         {ligne('pers', 'Les membres', 'membres', String(membres.length))}
         {ligne('exp', 'Télécharger mes recettes', 'export', '', 'En PDF, à lire ou à imprimer')}
+        {ligne('cloche', 'Notifications', 'notifs')}
       </div>
       <h2 className="groupe">Aide</h2>
       <div className="liste-param">{ligne('aide', 'Questions fréquentes', 'faq')}{ligne('bug', 'Signaler un problème', 'bug')}</div>
@@ -236,6 +241,51 @@ function ExportPdf({ recettes }: { recettes: Recette[] }) {
         <button className="principal plein" disabled={etat !== null || !recettes.length} onClick={creer}>{etat === null ? 'Télécharger mes recettes en PDF' : `Recette ${Math.max(1, etat)} sur ${recettes.length}…`}</button>
       )}
       {erreur && <div className="alerte" role="alert">Le PDF n’a pas pu se faire (réseau ?). Réessaie.</div>}
+    </div>
+  );
+}
+
+function Notifs({ dire }: { dire: (m: string) => void }) {
+  const [oui, setOui] = useState(false);
+  const [serveur, setServeur] = useState<Serveur | null>();
+  const [attente, setAttente] = useState(false);
+  useEffect(() => {
+    if (possible()) actives().then(setOui).catch(() => {});
+    lireServeur().then(setServeur);
+  }, []);
+  const changer = async () => {
+    if (attente || !serveur) return;
+    setAttente(true);
+    if (oui) { await couper(); setOui(false); }
+    else {
+      const r = await activer(serveur.cle);
+      setOui(r === 'oui');
+      if (r === 'refus') dire('Bloquées par ton téléphone. Autorise Popote dans ses réglages.');
+      if (r === 'erreur') dire('Pas activé (réseau ?). Réessaie.');
+    }
+    setAttente(false);
+  };
+  const prevenir = async () => {
+    setAttente(true);
+    const { data } = await supabase.functions.invoke<{ prevenus: string[]; rates: number }>('prevenir', { body: { prevenir: true } }).catch(() => ({ data: null }));
+    setAttente(false);
+    if (!data) return dire('Pas envoyé (réseau ?). Réessaie.');
+    dire((data.prevenus.length ? `Envoyé à ${data.prevenus.join(', ')} ✓` : 'Personne n’a reçu la notification') + (data.rates ? ` (${data.rates} raté${data.rates > 1 ? 's' : ''})` : ''));
+  };
+  return (
+    <div className="param">
+      {possible() ? (
+        <div className="liste-param">
+          <button role="switch" aria-checked={oui} disabled={attente || !serveur} onClick={changer}><span className="t">Me prévenir des nouveautés<small>Quand quelque chose change dans l’appli. Rien d’autre.</small></span><span className="interrupteur" aria-hidden="true" /></button>
+        </div>
+      ) : <p>Ton téléphone ne peut pas les recevoir ici. Sur iPhone, ouvre Popote depuis l’écran d’accueil, pas depuis Safari.</p>}
+      {serveur === null && <div className="alerte" role="alert">Les notifications ne répondent pas (réseau ?). Réessaie plus tard.</div>}
+      {serveur?.admin && (
+        <>
+          <button className="principal plein" disabled={attente} onClick={prevenir}>{attente ? 'Un instant…' : 'Prévenir les membres'}</button>
+          <span className="petit">Envoie « Popote a changé » à tous ceux qui ont dit oui, et à toi aussi. Toi seule vois ce bouton.</span>
+        </>
+      )}
     </div>
   );
 }
