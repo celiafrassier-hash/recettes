@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NOUVEAUTES } from './lib/nouveautes';
 import { activer, actives, lireServeur, possible } from './lib/notifs';
+import { supabase } from './lib/supabase';
 import { useDescendre } from './Poignee';
 
 const VU = 'popote-nouveautes';
@@ -8,11 +9,17 @@ const REPONSE = 'popote-notifs'; // déjà répondu : on ne redemande plus, c'es
 const lire = (cle: string) => { try { return localStorage.getItem(cle); } catch { return null; } };
 const noter = (cle: string, v: string) => { try { localStorage.setItem(cle, v); } catch { /* stockage bloqué : le message reviendra */ } };
 
-// À l'ouverture : d'abord « Être prévenue ? » (une seule fois), puis « Quoi de neuf ? » (une fois par mise à jour).
+// Vote pour le nouveau nom de l'appli, une réponse par téléphone, rangée avec les signalements. À retirer quand le nom est choisi.
+const VOTE = 'popote-vote-nom';
+const NOMS = ['Touillons', 'Fourchettine', 'Casserolette', 'Bouillonnette', 'Louchette'];
+let voteRemis = false; // « Plus tard » : jusqu'à la prochaine ouverture (ce composant est recréé après chaque fiche fermée)
+
+// À l'ouverture : d'abord « Être prévenue ? » (une seule fois), puis le vote, puis « Quoi de neuf ? » (une fois par mise à jour).
 export default function Nouveautes({ signaler, dire }: { signaler: () => void; dire: (m: string) => void }) {
   const [cle, setCle] = useState('');
-  const [etape, setEtape] = useState<'attente' | 'accord' | 'neuf' | null>('attente');
-  const suite = () => setEtape(lire(VU) === NOUVEAUTES.id ? null : 'neuf');
+  const [etape, setEtape] = useState<'attente' | 'accord' | 'nom' | 'neuf' | null>('attente');
+  const apresVote = () => setEtape(lire(VU) === NOUVEAUTES.id ? null : 'neuf');
+  const suite = () => (voteRemis || lire(VOTE) ? apresVote() : setEtape('nom'));
   useEffect(() => {
     let la = true;
     (async () => {
@@ -41,6 +48,11 @@ export default function Nouveautes({ signaler, dire }: { signaler: () => void; d
       </>}
     </Feuille>
   );
+  if (etape === 'nom') return (
+    <Feuille key="nom" titre="Aide-nous à choisir le nom" fermer={() => { voteRemis = true; apresVote(); }}>
+      {(partir) => <VoteNom dire={dire} partir={partir} />}
+    </Feuille>
+  );
   if (etape === 'neuf') return (
     <Feuille key="neuf" titre="Quoi de neuf ?" fermer={() => { noter(VU, NOUVEAUTES.id); setEtape(null); }}>
       {(partir) => <>
@@ -53,6 +65,37 @@ export default function Nouveautes({ signaler, dire }: { signaler: () => void; d
     </Feuille>
   );
   return null;
+}
+
+function VoteNom({ dire, partir }: { dire: (m: string) => void; partir: () => void }) {
+  const [nom, setNom] = useState('');
+  const [idee, setIdee] = useState('');
+  const [attente, setAttente] = useState(false);
+  const choix = idee.trim() || nom;
+  const envoyer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAttente(true);
+    const { error } = await supabase.from('signalement').insert({ texte: `${idee.trim() ? 'Nom proposé' : 'Nom préféré'} : ${choix}` });
+    setAttente(false);
+    if (error) return dire('Pas envoyé (réseau ?). Réessaie.');
+    noter(VOTE, choix);
+    dire('Merci, c’est envoyé ✓');
+    partir();
+  };
+  return (
+    <form className="param" style={{ paddingBottom: 0 }} onSubmit={envoyer}>
+      <p>Popote va changer de nom. Lequel tu préfères ?</p>
+      <div className="liste-param">
+        {NOMS.map((n) => {
+          const oui = choix === n;
+          return <button key={n} type="button" aria-pressed={oui} onClick={() => { setNom(n); setIdee(''); }}><span className="t">{n}</span>{oui && <span aria-hidden="true">✓</span>}</button>;
+        })}
+      </div>
+      <label className="champ"><span>Ou propose le tien</span><input value={idee} maxLength={40} autoComplete="off" onChange={(e) => { setIdee(e.target.value); setNom(''); }} /></label>
+      <button className="principal plein" disabled={attente || !choix}>{attente ? 'Envoi…' : 'Envoyer mon choix'}</button>
+      <button type="button" className="secondaire plein" onClick={partir}>Plus tard</button>
+    </form>
+  );
 }
 
 function Feuille({ titre, fermer, children }: { titre: string; fermer: () => void; children: (partir: () => void) => React.ReactNode }) {
