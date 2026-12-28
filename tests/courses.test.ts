@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afficherQty, ajoutManuel, cleLigne, environ, ingredientsNote, listeCourses, type RecetteCourses } from '../src/lib/courses';
+import { afficherQty, ajoutManuel, cleLigne, correction, environ, ingredientsNote, listeCourses, type RecetteCourses } from '../src/lib/courses';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const recettes = new Map<string, RecetteCourses>([
@@ -97,4 +97,25 @@ describe('ajoutManuel', () => {
   it('déjà dans la liste : on additionne, et c’est à reprendre', () => expect(ajout('100 g patates')).toMatchObject({ qty: 600, coche: false, retire: false }));
   it('déjà là, sans quantité : la quantité ne bouge pas', () => expect(ajoutManuel({ name: 'pommes de terre', qty: 0, unit: 'g' }, lignes)).not.toHaveProperty('qty'));
   it('nouvel article', () => { expect(ajout('2 baguettes').qty).toBe(2); expect(ajout('persil').qty).toBeNull(); });
+});
+
+describe('correction d’une quantité dans la liste', () => {
+  const ligne = (t: string) => { const i = parseIngredients(t)[0]; return listeCourses([], recettes, { [cleLigne(i.name, i.unit)]: ajoutManuel(i, []) }).lignes[0]; };
+  it('même unité, ou nombre seul', () => {
+    expect(correction(ligne('200 g riz'), '1 kg')).toEqual({ qty: 1000 });
+    expect(correction(ligne('200 g riz'), '300')).toEqual({ qty: 300 });
+    expect(correction(ligne('1,5 kg riz'), '2')).toEqual({ qty: 2000 });
+    expect(correction(ligne('3 gousses ail'), '4')).toEqual({ qty: 4 });
+    expect(correction(ligne('200 g riz'), '2 paquets')).toBeNull();
+  });
+  it('article sans quantité : la quantité s’affiche, et reste après un nouvel ajout', () => {
+    const l = ligne('persil');
+    for (const [t, vu] of [['2', '2'], ['1 botte', '1 botte']]) {
+      const a = { ...ajoutManuel(parseIngredients('persil')[0], []), ...correction(l, t) };
+      const [apres] = listeCourses([], recettes, { [l.cle]: a }).lignes;
+      expect(afficherQty(apres.qty, apres.unit, apres.name)).toBe(vu);
+      const [encore] = listeCourses([], recettes, { [l.cle]: { ...a, ...ajoutManuel(parseIngredients('persil')[0], [apres]) } }).lignes;
+      expect(afficherQty(encore.qty, encore.unit, encore.name)).toBe(vu);
+    }
+  });
 });

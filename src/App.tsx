@@ -86,6 +86,18 @@ function envoyerFile() {
     ecrire(FILE, lire<AjLigne[]>(FILE, []).filter((l) => !fait.has(JSON.stringify(l))));
   }).catch(() => {}));
 }
+// Supabase rend 1000 lignes au plus par demande : au-delà, on demande la suite.
+async function toutLire(table: string, ...ordre: string[]) {
+  const data = [];
+  for (;;) {
+    let q = supabase.from(table).select('*');
+    for (const o of ordre) q = q.order(o);
+    const r = await q.range(data.length, data.length + 999);
+    if (r.error) return { data: null, error: r.error };
+    data.push(...r.data);
+    if (r.data.length < 1000) return { data, error: null };
+  }
+}
 const memeLigne = (a: AjLigne) => (b: AjLigne) => a.semaine === b.semaine && a.cle === b.cle;
 
 export default function App() {
@@ -145,10 +157,10 @@ export default function App() {
     const [m, r, s, c, a, k, ry, rg, tk] = await Promise.all([
       supabase.from('membre').select('*').order('prenom'), // « * » : marche avant comme après supabase/maj-parametres.sql
       supabase.from('recette').select('*').order('creee_le', { ascending: false }),
-      supabase.from('statut').select('*'),
+      toutLire('statut', 'recette', 'membre'),
       // « * » : marche avant comme après la colonne `nom` (supabase/maj-repas-libre.sql).
-      supabase.from('case_menu').select('*'),
-      supabase.from('ajustement').select('semaine, cle, coche, retire, qty, ajoute, nom, unite'),
+      toutLire('case_menu', 'semaine', 'jour', 'moment', 'plat'),
+      toutLire('ajustement', 'semaine', 'cle'),
       supabase.from('categorie').select('nom').order('nom'),
       supabase.from('rayon_aliment').select('cle, rayon'),
       supabase.from('reglage').select('valeur').maybeSingle(),
@@ -250,15 +262,21 @@ export default function App() {
     const { data, error } = await supabase.from('recette').update(patch).eq('id', id).select().single();
     if (error) {
       if (avant) maj((x) => ({ ...x, recettes: x.recettes.map((r) => (r.id === id ? avant : r)) }));
-      return setMessage(ERREUR);
+      setMessage(ERREUR);
+      return false;
     }
     maj((x) => ({ ...x, recettes: x.recettes.map((r) => (r.id === id ? data : r)) }));
     if (patch.ingredients?.length && demande === id) setDemande(null);
+    return true;
   }
+
+  const effacerPhoto = async (adresse?: string | null) => {
+    const chemin = adresse?.split('/photos/')[1];
+    if (chemin) await supabase.storage.from('photos').remove([decodeURIComponent(chemin)]);
+  };
 
   // Photo du plat : réduite dans le téléphone, rangée dans le stockage « photos », l'ancienne est effacée.
   async function photo(r: Recette, f: File | null) {
-    const ancienne = r.photo?.split('/photos/')[1];
     if (f) {
       let blob: Blob;
       try {
@@ -269,11 +287,11 @@ export default function App() {
       const chemin = `${r.id}/${Date.now()}.jpg`;
       const { error } = await supabase.storage.from('photos').upload(chemin, blob, { contentType: 'image/jpeg' });
       if (error) return setMessage('Photo pas envoyée (réseau ?). Réessaie.');
-      await modifier(r.id, { photo: supabase.storage.from('photos').getPublicUrl(chemin).data.publicUrl });
-    } else {
-      await modifier(r.id, { photo: null });
-    }
-    if (ancienne) await supabase.storage.from('photos').remove([decodeURIComponent(ancienne)]);
+      const photo = supabase.storage.from('photos').getPublicUrl(chemin).data.publicUrl;
+      // Recette pas enregistrée : elle garde l'ancienne photo, c'est la nouvelle qu'on efface.
+      if (!(await modifier(r.id, { photo }))) return effacerPhoto(photo);
+    } else if (!(await modifier(r.id, { photo: null }))) return;
+    await effacerPhoto(r.photo);
   }
 
   async function marquer(id: string, fait: boolean) {
@@ -287,6 +305,7 @@ export default function App() {
     const auMenu = d!.cases.some((c) => c.recette === id);
     const { error } = await supabase.from('recette').delete().eq('id', id);
     if (error) return setMessage('Pas supprimée (réseau ?). Réessaie.');
+    void effacerPhoto(recettes.find((r) => r.id === id)?.photo);
     maj((x) => ({ ...x, recettes: x.recettes.filter((r) => r.id !== id), cases: x.cases.filter((c) => c.recette !== id) }));
     setOuverte(null);
     setMessage(auMenu ? 'Recette supprimée : ses cases du menu sont vidées' : 'Recette supprimée');

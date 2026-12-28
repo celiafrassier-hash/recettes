@@ -71,7 +71,8 @@ export function listeCourses(
   for (const l of lignes.values()) {
     const a = ajustements[l.cle];
     if (a?.retire) continue;
-    out.push({ ...l, qty: a?.qty ?? l.qty, coche: !!a?.coche });
+    // « persil » sans quantité, corrigé en « 2 » : l'unité vient de la correction.
+    out.push({ ...l, qty: a?.qty ?? l.qty, unit: l.unit || (a?.qty && a.unite) || '', coche: !!a?.coche });
   }
   return { lignes: out, sansIngredients };
 }
@@ -80,7 +81,18 @@ export function listeCourses(
 // shortcut: le total est alors fixe, il ne suit plus le menu ; garder l'ajout à part si ça gêne.
 export function ajoutManuel(i: Ingredient, lignes: Ligne[]): Ajustement {
   const deja = lignes.find((l) => l.cle === cleLigne(i.name, i.unit));
-  return { ajoute: true, nom: i.name, unite: i.unit, retire: false, coche: false, ...(deja && !i.qty ? {} : { qty: (deja?.qty ?? 0) + i.qty || null }) };
+  return { ajoute: true, nom: i.name, unite: deja?.unit ?? i.unit, retire: false, coche: false, ...(deja && !i.qty ? {} : { qty: (deja?.qty ?? 0) + i.qty || null }) };
+}
+
+// Quantité corrigée à la main dans la liste (« 300 », « 1 kg », « 2 paquets »). null = pas comprise.
+// shortcut: une autre unité (« 2 paquets » pour des grammes) est refusée ; ajouter l'article à la main dans ce cas.
+export function correction(l: Ligne, texte: string): Ajustement | null {
+  // Un nombre seul garde l'unité affichée : « 300 » sur « 200 g » → 300 g.
+  const unite = /^[\d.,/\s½¼¾]+$/.test(texte) ? afficherQty(l.qty, l.unit, l.name).replace(/^[\d.,/\s]+/, '') : '';
+  const i = parseIngredients(`${texte} ${unite} ${l.name}`.replace(/,(?!\d)/g, ' '))[0];
+  if (!i) return null;
+  if (!l.unit) return { qty: i.qty, unite: i.unit };
+  return i.unit === l.unit ? { qty: i.qty } : null;
 }
 
 // « 110 g d'oignon » → « ≈ 1 » : une aide pour savoir combien en prendre, jamais une quantité changée.

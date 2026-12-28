@@ -12,7 +12,7 @@ import { Poignee, useDescendre, usePoignee } from './Poignee';
 
 type Props = {
   r: Recette; categories: string[]; membres: Membre[]; gouts: Gouts; statuts: Statut[]; moi: string;
-  modifier: (patch: Partial<Recette>) => Promise<void>;
+  modifier: (patch: Partial<Recette>) => Promise<unknown>;
   marquer: (fait: boolean) => Promise<void>;
   supprimer: () => Promise<void>;
   mettreAuMenu: (personnes: number) => void;

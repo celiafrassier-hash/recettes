@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { RAYONS, type Rayon } from './lib/aliments';
 import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
-import { afficherQty, ajoutManuel, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
+import { afficherQty, ajoutManuel, BASIQUES, correction, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
 import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
 import { estimer, fourchette, niveauPrix, prixParPersonne, reglageMagasin } from './lib/prix';
@@ -154,9 +154,8 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   function corriger(l: Ligne, texte: string) {
     setCorrige(null);
     if (texte.trim() === afficherQty(l.qty, l.unit, l.name)) return; // rien changé : la quantité continue de suivre le menu
-    const i = parseLine(`${texte} ${l.name}`);
-    // shortcut: une correction dans une autre unité (« 2 paquets » pour des grammes) est ignorée ; ajouter l'article à la main dans ce cas.
-    if (i && i.unit === l.unit) ajuster(l.cle, { qty: i.qty });
+    const c = correction(l, texte);
+    if (c) ajuster(l.cle, c);
   }
 
   const feuilleTicket = photo && <FeuilleTicket photo={photo} estime={brut} enregistrer={actionsTickets.enregistrer} fermer={() => setPhoto(null)} />;
