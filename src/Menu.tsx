@@ -408,8 +408,8 @@ function FeuilleRepas({ titre, plats, nomPlat, ajouter, retirer, supprimer, ferm
         <form onSubmit={(e) => { e.preventDefault(); partir(); }}>
           <label className="champ"><span>Une note</span>
             <ZoneFautes aria-label="Une note" texte={note} setTexte={setNote} placeholder="+ 200 g haricots verts (va dans les courses)" maxLength={200} /></label>
+          <button className="principal plein">Enregistrer</button>
         </form>
-        <p className="petit">Pour changer un plat de jour : dans le menu, reste appuyée sur le repas. Il s'ouvre en grand, glisse le plat que tu veux.</p>
         <button className="lien-bouton rouge" onClick={supprimer}>Supprimer le repas</button>
       </div>
     </div>
