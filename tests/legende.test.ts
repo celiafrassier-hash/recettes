@@ -81,6 +81,15 @@ describe('decouper', () => {
     for (const l of etapes) expect(estBlabla(l), l).toBe(false);
   });
 
+  it('phrases d’Insta et avis retirés même avec un verbe de cuisine ou une durée, étapes gardées', () => {
+    const blabla = ['Ajoute ce post à tes favoris', 'N’hésite pas à me mettre un commentaire si tu la fais', 'Mets un like ❤️', 'Laissez-moi vos avis en commentaire !',
+      'Partage la recette avec tes copines', 'Partage à ta meilleure amie', 'Mon mari a adoré, on l’a mangé en 5 minutes', 'Une recette prête en 10 min, trop bonne', 'Code promo MARIE10 sur les poêles', 'Pose-moi tes questions en commentaire'];
+    const etapes = ['Ajoute le fromage et dis-moi en commentaire si tu aimes', 'Ajoute les cœurs d’artichaut', 'Mettre un peu de sel', 'Laisse reposer 10 min', 'Enfourne 20 min, tu vas adorer',
+      '10 min au four et tu te régales', 'Prêt en 10 min', 'Trop bon avec 50 g de feta', 'Mélange tout. Ajoute ce post à tes favoris !', 'Partager la pâte en 4', 'Repos : 1 h, les enfants adorent patienter au frigo'];
+    for (const l of blabla) expect(estBlabla(l), l).toBe(true);
+    for (const l of etapes) expect(estBlabla(l), l).toBe(false);
+  });
+
   it('« Recette … » avant « Ingrédients » est un titre, pas des étapes', () => {
     const r = decouper('Recette rapide du soir\nIngrédients :\n- 2 oeufs\nPréparation :\nBattre les oeufs');
     expect(r.ingredients).toEqual([{ name: 'œufs', qty: 0.5, unit: 'pièce' }]);

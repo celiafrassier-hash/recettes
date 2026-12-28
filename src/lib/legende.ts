@@ -67,20 +67,30 @@ const VERBES = ('ajout add assaison arros badigeon bake batt blanch blend bouill
   + 'met mett mix mijot monte napp parsem pele petr plac plie poel poivre poivrez pose preche press rape rajout refroid remu '
   + 'repos reserv revenir rissol roul roti salez saler saupoudr saut serv shake stir strain tamis torref tranch tremp '
   + 'verse whisk cuir cuis cuit piqu retir repet realis termin sers desoss enlev pass malax remett repart effiloch accompagn '
-  + 'decor demarr depos detach dilu disso etir fair-revenir ferm fris-revenir gonfl imbib laqu lisse mouill ouvr plong prepar presse '
+  + 'partag decor demarr depos detach dilu disso etir fair-revenir ferm fris-revenir gonfl imbib laqu lisse mouill ouvr plong prepar presse '
   + 'ranger recouvr reduir remplir remplis retourn rinc secou separ sort tartin touill vid').split(' ');
 const DUREE = /\d\s*(min|h\b|heure|sec|s\b|°|ºc|degr)|\b(four|airfryer|micro-?ondes|frigo|congel)/i;
 const QUANTITE_ETAPE = /\d+\s*(g|kg|ml|cl|l|càs|càc|cas|cac|c\.)\b/i;
+// « Ajoute ce post à tes favoris », « mets un commentaire » : le verbe ne parle pas de cuisine, on ne le compte pas.
+// Entre le verbe et la fin, seulement ces petits mots : « Ajoute le fromage et dis-moi en commentaire » garde son étape.
+const SOCIAL = new RegExp('\\b(ajout|enregistr|sauvegard|gard|met|laiss|lach|pose|partag|env|ecri|dis|dit|repond)[a-z]*'
+  + '( (moi|nous|me|le|la|les|l|ce|cet|cette|ca|un|une|des|ton|ta|tes|vos|votre|mes|a|au|aux|en|dans|avec|sur|post|recette|video|reel|petit|gentil|meilleure|meilleures|question|questions|toutes|avis|retour|retours))*'
+  + ' (favoris?|enregistrements|commentaires?|likes?|story|stories|abonnee?s|amie?s?|copines?)\\b|\\bcode promo\\b[^.!?]*|\\blien (en|dans la|dans ma) bio\\b[^.!?]*', 'g');
+// « Mon mari a adoré, mangé en 5 minutes » : la durée ne suffit pas à en faire une étape.
+const AVIS = /\b(ador(e|ee|es|ees|ent)|kiffe[a-z]*|regal[a-z]*|devore[a-z]*|trop bon(ne)?s?|une tuerie)\b/;
+const CUISSON = /°|ºc|degr|\b(four|airfryer|micro ?ondes|frigo|congel)/;
 export function estBlabla(ligne: string): boolean {
   const t = ligne.trim();
   if (!t) return true;
   if (/:$/.test(t)) return false; // sous-titre (« Pour la sauce : »)
   if (/^(\d+\s*[.)/-]?|\d\uFE0F?\u20E3)\s*\S/.test(t) && t.length < 40) return false; // titre de partie (« 1️⃣ Les gnocchis »)
   if (/^(option|astuce|conseil|variante|info)\b/i.test(t)) return false;
-  if (DUREE.test(t) || QUANTITE_ETAPE.test(t)) return false;
+  const net = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’\s-]+/g, ' ').replace(SOCIAL, ' ');
+  const verbe = net.split(/[^a-z]+/).some((m) => m.length >= 3 && VERBES.some((v) => m.startsWith(v)));
+  if (QUANTITE_ETAPE.test(t)) return false;
+  if (DUREE.test(t) && (verbe || CUISSON.test(net) || !AVIS.test(net))) return false;
   if (/quantit|portions?\b|personnes\b|\bparts\b/i.test(t)) return false; // « Avec ces quantités, tu fais 4 tartines »
-  const mots = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/);
-  return !mots.some((m) => m.length >= 3 && VERBES.some((v) => m.startsWith(v)));
+  return !verbe;
 }
 
 export type Decoupe = { ingredients: Ingredient[]; etapes: string; portions: number };
