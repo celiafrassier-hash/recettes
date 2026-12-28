@@ -20,6 +20,7 @@ import { couper } from './lib/notifs';
 import Nouveautes from './Nouveautes';
 import Parametres, { PARENTE, TITRES, type Page } from './Parametres';
 import Raccourci from './Raccourci';
+import { rienOuvert, useRetour } from './Retour';
 import type { ActionsTickets } from './Tickets';
 
 type Onglet = 'carnet' | 'menu' | 'courses';
@@ -105,6 +106,7 @@ export default function App() {
   const [d, setD] = useState<Donnees | null>(null);
   const [onglet, setOnglet] = useState<Onglet>('carnet');
   const [semaine, setSemaine] = useState(() => semaineParDefaut(new Date()));
+  const defaut = useRef(cleSemaine(semaine)); // dernière « semaine ouverte par défaut » connue
   const [choix, setChoix] = useState<Choix | null>(null);
   const [demande, setDemande] = useState<string | null>(null); // recette sans ingrédients posée au menu
   const [ouverte, setOuverte] = useState<{ id: string; ingredients?: boolean } | null>(null);
@@ -198,7 +200,16 @@ export default function App() {
     if (gardes?.email === email) setGouts({ ...GOUTS_VIDES, ...gardes.valeur });
     else localStorage.removeItem(GOUTS);
     charger(email);
-    const revenir = () => document.visibilityState === 'visible' && charger(email);
+    const revenir = () => {
+      if (document.visibilityState !== 'visible') return;
+      // Popote restée ouverte depuis la semaine passée (sauf feuille ouverte : sa note irait dans la mauvaise semaine).
+      const neuve = semaineParDefaut(new Date());
+      if (cleSemaine(neuve) !== defaut.current && rienOuvert()) {
+        defaut.current = cleSemaine(neuve);
+        setSemaine((s) => (s < neuve ? neuve : s));
+      }
+      charger(email);
+    };
     document.addEventListener('visibilitychange', revenir);
     window.addEventListener('online', revenir);
     return () => {
@@ -556,6 +567,10 @@ export default function App() {
 
   const titre = param !== null ? TITRES[param] : { carnet: 'Popote', menu: 'Mon menu', courses: 'Mes courses' }[onglet];
   const allerParam = (p: Page | null) => { setParam(p); scrollTo(0, 0); };
+  const parent = param ? PARENTE[param] ?? '' : null;
+  useRetour(() => allerParam(null), param !== null);
+  useRetour(() => allerParam(''), !!param);
+  useRetour(() => allerParam(parent), !!parent);
 
   return (
     <main className="page">

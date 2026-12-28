@@ -3,6 +3,7 @@ import { RAYONS, type Rayon } from './lib/aliments';
 import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
 import { afficherQty, ajoutManuel, BASIQUES, correction, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
+import { useRetour } from './Retour';
 import { parseLine } from './lib/ingredients';
 import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
 import { estimer, fourchette, niveauPrix, prixParPersonne, reglageMagasin } from './lib/prix';
@@ -79,6 +80,7 @@ function Budget({ budget, total, sansPrix, ouvrir }: { budget: number; total: nu
 }
 
 function FeuilleBudget({ budget, setBudget, sansPrix, magasin, fermer }: { budget: number; setBudget: (n: number) => void; sansPrix: string[]; magasin: ReturnType<typeof reglageMagasin>; fermer: () => void }) {
+  useRetour(fermer);
   return (
     <div className="voile" onClick={fermer}>
       <div role="dialog" aria-label="Mon budget" className="feuille" onClick={(e) => e.stopPropagation()}>

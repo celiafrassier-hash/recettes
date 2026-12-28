@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { abandonner, useRetour } from './Retour';
 
 type Geste = { de: number; vers: number; y0: number; dy: number; centres: number[]; h: number };
 
@@ -45,15 +46,19 @@ export function usePoignee(lacher: (de: number, vers: number, x: number, y: numb
 }
 
 // Feuille (fiche, choix de recette) qu'on ferme en la tirant vers le bas depuis son haut.
-export function useDescendre(fermer: () => void) {
+// `enCours` : du texte pas enregistré, on demande avant de le perdre.
+export function useDescendre(fermer: () => void, enCours = false) {
   // Tirer la feuille vers le bas (depuis le haut, photo ou poignée) pour la fermer, au lieu de la croix.
   const [tire, setTire] = useState<{ y0: number; dy: number; t: number; v: number } | null>(null);
   const [part, setPart] = useState(false);
   // Fermeture : la feuille finit de descendre en douceur (0,4 s), puis disparaît.
   const partir = () => {
+    if (enCours && !abandonner()) return false;
     setPart(true);
     setTimeout(fermer, 400);
+    return true;
   };
+  useRetour(partir);
   const tirer = {
     onPointerDown: (e: React.PointerEvent) => {
       if ((e.target as HTMLElement).closest('button')) return;

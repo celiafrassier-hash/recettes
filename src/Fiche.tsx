@@ -12,7 +12,7 @@ import { Poignee, useDescendre, usePoignee } from './Poignee';
 
 type Props = {
   r: Recette; categories: string[]; membres: Membre[]; gouts: Gouts; statuts: Statut[]; moi: string;
-  modifier: (patch: Partial<Recette>) => Promise<unknown>;
+  modifier: (patch: Partial<Recette>) => Promise<boolean>; // false = pas enregistré, on garde le texte
   marquer: (fait: boolean) => Promise<void>;
   supprimer: () => Promise<void>;
   mettreAuMenu: (personnes: number) => void;
@@ -25,7 +25,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
   const [pers, setPers] = useState(r.portions);
   const [edIng, setEdIng] = useState<string | null>(editerIngredients ? versTexte(r.ingredients, r.portions) : null);
   const [edPour, setEdPour] = useState(r.portions); // nombre de personnes à l'ouverture du champ
-  const ouvrirIng = () => { setEdPour(pers); setEdIng(versTexte(r.ingredients, pers)); };
+  const ouvrirIng = () => { const t = versTexte(r.ingredients, pers); setEdPour(pers); setDepart(t); setEdIng(t); };
   const [edEtapes, setEdEtapes] = useState<string | null>(null);
   const [edNom, setEdNom] = useState<{ nom: string; mots: string } | null>(null);
   const [confirme, setConfirme] = useState(false);
@@ -33,7 +33,9 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
   const [menuPhoto, setMenuPhoto] = useState(false);
   const [nouvCat, setNouvCat] = useState<string | null>(null);
   const [panneauCat, setPanneauCat] = useState(false);
-  const { part, partir, tirer, style: descente } = useDescendre(fermer);
+  const [depart, setDepart] = useState(edIng); // texte des ingrédients à l'ouverture du champ
+  const enCours = (edIng !== null && (edIng !== depart || pers !== edPour)) || (edEtapes !== null && edEtapes !== r.etapes) || (edNom !== null && edNom.nom !== r.nom);
+  const { part, partir, tirer, style: descente } = useDescendre(fermer, enCours);
   const choisi = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -90,7 +92,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
             <span className="etiquette">{membres.map((m) => `${m.id === moi ? 'Moi' : m.prenom} : ${fait(m.id) ? 'déjà faite' : m.id === moi ? 'à tester' : 'pas encore'}`).join(' · ')}</span>
             {auteur && <span className="petit">Ajoutée par {auteur.id === moi ? 'moi' : auteur.prenom}</span>}
             {edNom ? (
-              <form className="edition" onSubmit={async (e) => { e.preventDefault(); if (!edNom.nom.trim()) return; await modifier({ nom: edNom.nom.trim() }); setEdNom(null); }}>
+              <form className="edition" onSubmit={async (e) => { e.preventDefault(); if (!edNom.nom.trim()) return; if (await modifier({ nom: edNom.nom.trim() })) setEdNom(null); }}>
                 <label className="champ"><span>Nom</span><ZoneFautes texte={edNom.nom} setTexte={(nom) => setEdNom({ ...edNom, nom })} aria-label="Nom" autoFocus /></label>
                 <div className="boutons"><button type="button" className="secondaire" onClick={() => setEdNom(null)}>Annuler</button><button className="principal">Enregistrer</button></div>
               </form>
@@ -191,7 +193,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
                 <ChampIngredients texte={edIng} setTexte={setEdIng} pour={pers} setPour={setPers} />
                 <div className="boutons">
                   <button className="secondaire" onClick={() => setEdIng(null)}>Annuler</button>
-                  <button className="principal" onClick={async () => { await modifier({ ingredients: depuisTexte(edIng, pers, r.ingredients, edPour), portions: pers }); setEdIng(null); }}>Enregistrer</button>
+                  <button className="principal" onClick={async () => { if (await modifier({ ingredients: depuisTexte(edIng, pers, r.ingredients, edPour), portions: pers })) setEdIng(null); }}>Enregistrer</button>
                 </div>
               </>
             ) : (
@@ -227,7 +229,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
                   <button className="secondaire" onClick={() => setEdEtapes(null)}>Annuler</button>
                   <button className="principal" onClick={async () => {
                     const effacees = lignesEffacees(r.etapes, edEtapes);
-                    await modifier({ etapes: edEtapes.trim() });
+                    if (!(await modifier({ etapes: edEtapes.trim() }))) return;
                     // Gardées comme exemples de blabla ; sans la table (SQL pas encore passé), on ignore l'erreur.
                     if (effacees.length) void supabase.from('blabla_appris').insert(effacees.map((texte) => ({ texte: texte.slice(0, 500), recette: r.id }))).then(() => {});
                     setEdEtapes(null);

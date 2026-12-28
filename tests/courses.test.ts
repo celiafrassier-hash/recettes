@@ -63,6 +63,12 @@ describe('note du repas', () => {
   it('« + » ajouté aux courses, « sans » ignoré', () => {
     expect(ingredientsNote('+ 200 g haricots verts, sans riz').map((i) => [i.name, i.qty, i.unit])).toEqual([['haricots verts', 200, 'g']]);
   });
+  it('un pense-bête ne va pas dans les courses', () => {
+    for (const n of ['pas de riz', "pas d'oignon", 'chez maman', 'réchauffer 10 min', 'restes de poulet', '2 personnes en plus', 'manger à 20h', 'trop salé', 'on mange tôt']) expect(ingredientsNote(n), n).toEqual([]);
+  });
+  it('sans « + », un aliment ou une quantité suffit ; avec « + », tout passe', () => {
+    expect(ingredientsNote('haricots verts, 2 bougies, + papier alu, 1 pastèque').map((i) => i.name)).toEqual(['haricots verts', 'bougies', 'papier alu', 'pastèque']);
+  });
   it('quantité de la note ajoutée telle quelle, même filtrée par plat', () => {
     const cases = [{ recette: 'gratin', personnes: 2, note: '+ 1 oignon' }];
     const oignons = (s?: string) => listeCourses(cases, recettes, {}, s).lignes.find((l) => l.name.startsWith('oignon'))!.qty;

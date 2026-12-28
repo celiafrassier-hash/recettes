@@ -5,6 +5,7 @@ import { chercher, couleurDe, couleursSemaine, type Recette } from './lib/carnet
 import { colonnes, fixe, JOURS, JOURS_LONGS, MAX_COLONNES, momentDe, MOMENTS, nomMoment, parMoment, type CaseLigne, type Choix, type Moment } from './lib/menu';
 import { libelleSemaine, lundiDe } from './lib/semaines';
 import { useDescendre } from './Poignee';
+import { useRetour } from './Retour';
 
 type Place = { jour: number; moment: Moment };
 type Props = {
@@ -303,6 +304,7 @@ function PlatsSepares({ de, plats, nomPlat, couleur, viser, tenir, retirer, depl
     viser(null);
     if (e.type === 'pointerup' && g.cible) { deplacer(g.cible, g.plat); fermer(); }
   };
+  useRetour(fermer);
   return (
     <div className="voile-plats" onClick={(e) => e.target === e.currentTarget && fermer()}>
       <div ref={dossier} className={glisse ? 'plats-separes cache-dossier' : 'plats-separes'} role="group" aria-label="Plats du repas">

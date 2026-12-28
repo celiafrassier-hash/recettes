@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { abandonner, useRetour } from './Retour';
 import { cleSemaine } from './lib/semaines';
 import { euros, lireMontant, parMois, somme, type Ticket } from './lib/tickets';
 
@@ -37,6 +38,7 @@ export function PrendreTicket({ choisir, galerie, className, children }: { chois
 export function FeuilleTicket({ photo, estime, enregistrer, fermer }: { photo: File; estime: number; enregistrer: ActionsTickets['enregistrer']; fermer: () => void }) {
   const [magasin, setMagasin] = useState('');
   const [total, setTotal] = useState('');
+  useRetour(() => abandonner() && fermer());
   const [jour, setJour] = useState(() => cleSemaine(new Date()));
   const [liste, setListe] = useState<boolean | null>(null); // toute la liste de la semaine ?
   const [erreur, setErreur] = useState('');
@@ -118,6 +120,7 @@ export default function Tickets({ tickets, actions, choisir, retour }: { tickets
 }
 
 function Detail({ t, actions, fermer }: { t: Ticket; actions: ActionsTickets; fermer: () => void }) {
+  useRetour(fermer);
   const [url, setUrl] = useState<string | null | undefined>(undefined); // undefined = en route, null = pas de réseau
   const [confirme, setConfirme] = useState(false);
   const [attente, setAttente] = useState(false);

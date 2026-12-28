@@ -21,10 +21,15 @@ export const cleLigne = (name: string, unit: string) => norm(nomExact(name) ?? n
 const ordreDe = (name: string) => infoAliment(name)?.ordre ?? 1e6;
 
 // Note d'un repas (« + 200 g haricots verts, sans riz ») : ce qui est ajouté part dans les courses, quantité telle quelle.
-// shortcut: seuls les morceaux qui commencent par « sans » sont ignorés ; « pas de riz » deviendrait un article.
+// Le reste (« chez maman », « réchauffer 10 min ») est un simple pense-bête : il faut un « + », une quantité ou un aliment connu.
+// shortcut: liste de mots à compléter si une autre tournure finit dans les courses.
+const PAS_A_ACHETER = /^(sans|pas|restes?|chez|réchauffer|sortir|décongeler|finir|penser)(?!\p{L})|\d\s*(mn|min|minutes?|h|heures?|pers|personnes?|°)(?!\p{L})/iu;
 export function ingredientsNote(note: string): Ingredient[] {
-  const morceaux = note.split(/\n|,(?!\d)/).map((s) => s.replace(/^[\s+]+/, '')).filter((s) => !/^sans\b/i.test(s));
-  return parseIngredients(morceaux.join('\n'));
+  return note.split(/\n|,(?!\d)/).flatMap((m) => {
+    const texte = m.replace(/^[\s+]+/, '');
+    if (PAS_A_ACHETER.test(texte)) return [];
+    return parseIngredients(texte).filter((i) => m.trim().startsWith('+') || i.qty > 0 || infoAliment(i.name));
+  });
 }
 
 export function portions(cases: CaseMenu[]): Map<string, number> {

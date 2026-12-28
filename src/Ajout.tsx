@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChampIngredients } from './Ingredients';
+import { abandonner, useRetour } from './Retour';
 import { ZoneFautes } from './ZoneFautes';
 import { categoriesProposees, ressemblantes, type Recette } from './lib/carnet';
 import { parseIngredients } from './lib/ingredients';
@@ -25,6 +26,13 @@ export default function Ajout({ lienPartage, recettes, ouvrir, ajouter, fermer }
   const [attente, setAttente] = useState(false);
 
   const proposees = mode === 'main' ? [...new Set([...cats, ...categoriesProposees({ nom, ingredients: parseIngredients(ing) })])] : [];
+
+  // En touchant à côté ou avec « retour » : on demande avant de perdre ce qui est écrit.
+  const quitter = () => {
+    if ((nom + ing + etapes + (mode === 'web' ? lien : '')).trim() && !abandonner()) return false;
+    fermer();
+  };
+  useRetour(quitter);
 
   async function enregistrer(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +66,7 @@ export default function Ajout({ lienPartage, recettes, ouvrir, ajouter, fermer }
   );
 
   return (
-    <div className="voile" onClick={fermer}>
+    <div className="voile" onClick={quitter}>
       <div role="dialog" aria-label="Ajouter une recette" className="feuille" onClick={(e) => e.stopPropagation()}>
         <div className="poignee" />
         {mode === 'choix' ? (

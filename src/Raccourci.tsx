@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useRetour } from './Retour';
 import { supabase } from './lib/supabase';
 
 export const ADRESSE_AJOUT = 'https://kbfictvldzuogtiyipmk.supabase.co/functions/v1/ajout';
@@ -6,6 +7,7 @@ const GUIDE = 'https://github.com/celiafrassier-hash/recettes/blob/main/docs/rac
 
 // Donne à la personne connectée SON jeton, à coller une fois dans le raccourci iPhone.
 export default function Raccourci({ fermer }: { fermer: () => void }) {
+  useRetour(fermer);
   const [jeton, setJeton] = useState<string | null>(null);
   const [erreur, setErreur] = useState('');
   const [copie, setCopie] = useState('');
