@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { RAYONS, type Rayon } from './lib/aliments';
 import { ZoneFautes } from './ZoneFautes';
 import { couleursSemaine, type Recette } from './lib/carnet';
-import { afficherQty, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
+import { afficherQty, ajoutManuel, BASIQUES, environ, cleLigne, listeCourses, portions, type Ajustement, type Ligne } from './lib/courses';
 import { parseLine } from './lib/ingredients';
 import { JOURS, nomMoment, parMoment, type AjLigne, type CaseLigne } from './lib/menu';
 import { estimer, fourchette, niveauPrix, prixParPersonne, reglageMagasin } from './lib/prix';
@@ -105,19 +105,21 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
   const [galerie, setGalerie] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null); // ticket pris en photo, à compléter
   const [regler, setRegler] = useState(false);
-  const [seul, setSeul] = useState<string | null>(null);
+  const [plat, setSeul] = useState<string | null>(null);
   const [ajout, setAjout] = useState('');
   const [corrige, setCorrige] = useState<{ cle: string; texte: string } | null>(null);
   const parId = new Map(recettes.map((r) => [r.id, { id: r.id, name: r.nom, ing: r.ingredients }]));
   const aj: Record<string, Ajustement> = Object.fromEntries(ajustements.map((a) => [a.cle, a]));
   // Tous les plats d'un repas portent sa note : elle ne compte qu'une fois, sur le premier plat.
   const menu = cases.map((c) => ({ recette: c.plaisir ? 'plaisir' : c.recette!, personnes: c.personnes, note: cases.find((x) => x.jour === c.jour && x.moment === c.moment) === c ? c.note : null }));
+  const seul = plat && portions(menu).has(plat) ? plat : null; // plat absent de cette semaine : toute la liste
   const res = listeCourses(menu, parId, aj, seul ?? undefined);
   const sansIngredients = res.sansIngredients;
   // Prix de toute la liste, même quand un seul plat est affiché.
   const magasin = reglageMagasin(tickets);
   const coef = magasin?.coef ?? 1;
-  const { total: brut, sansPrix } = estimer(listeCourses(menu, parId, aj).lignes);
+  const toutes = listeCourses(menu, parId, aj).lignes;
+  const { total: brut, sansPrix } = estimer(toutes);
   const lignes = res.lignes.map((l) => ({ ...l, rayon: rayons[norm(l.name)] ?? l.rayon }));
   const plats = [...portions(menu)].map(([id, n]) => ({ r: recettes.find((x) => x.id === id), n })).filter((p) => p.r)
     .map((p) => ({ ...p, prix: prixParPersonne(p.r!.ingredients) }))
@@ -145,13 +147,13 @@ export default function Courses({ semaine, changerSemaine, cases, recettes, ajus
     e.preventDefault();
     const i = parseLine(ajout);
     if (!i) return;
-    const cle = cleLigne(i.name, i.unit);
-    ajuster(cle, { ajoute: true, nom: i.name, unite: i.unit, qty: i.qty || null, retire: false });
+    ajuster(cleLigne(i.name, i.unit), ajoutManuel(i, toutes));
     setAjout('');
   }
 
   function corriger(l: Ligne, texte: string) {
     setCorrige(null);
+    if (texte.trim() === afficherQty(l.qty, l.unit, l.name)) return; // rien changé : la quantité continue de suivre le menu
     const i = parseLine(`${texte} ${l.name}`);
     // shortcut: une correction dans une autre unité (« 2 paquets » pour des grammes) est ignorée ; ajouter l'article à la main dans ce cas.
     if (i && i.unit === l.unit) ajuster(l.cle, { qty: i.qty });

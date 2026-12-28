@@ -1,5 +1,5 @@
 import { afficherQty } from './courses';
-import type { Ingredient } from './ingredients';
+import { parseIngredients, parseLine, type Ingredient } from './ingredients';
 import { alimentsDans, deSaison, infoAliment, nomExact } from './aliments';
 import { norm } from './texte';
 
@@ -157,6 +157,18 @@ export function resume(r: Recette): string {
 // Ingrédients (ramenés à 1 personne) → texte modifiable pour `pour` personnes, une ligne chacun.
 export function versTexte(ing: Ingredient[], pour: number): string {
   return ing.map((i) => [afficherQty(i.qty * pour, i.unit, i.name), i.name].filter(Boolean).join(' ')).join('\n');
+}
+
+// Retour de `versTexte(avant, pourAvant)` corrigé à la main. Une ligne pas touchée garde sa quantité exacte (le texte, lui, est arrondi).
+export function depuisTexte(texte: string, pour: number, avant: Ingredient[], pourAvant: number): Ingredient[] {
+  const intacts = new Map(avant.map((i) => [versTexte([i], pourAvant), { ...i, qty: (i.qty * pourAvant) / pour }]));
+  return texte.split('\n').flatMap((l) => {
+    const intact = intacts.get(l.trim());
+    if (intact) return [intact];
+    // « farine, tamisée » (site web) : la virgule fait partie du nom, on ne coupe pas.
+    if (avant.some((i) => i.name.includes(',') && l.trim().endsWith(i.name))) return parseLine(l, pour) ?? [];
+    return parseIngredients(l, pour);
+  });
 }
 
 // Catégories proposées : celles de base, puis celles ajoutées à la main (carnet ou recettes), par ordre alphabétique.

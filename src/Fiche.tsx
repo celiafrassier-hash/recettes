@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { Feuille, LogoType, Pastille } from './Carnet';
 import { ChampIngredients, Personnes } from './Ingredients';
 import { ZoneFautes } from './ZoneFautes';
-import { aCompleter, categoriesProposees, couleurDe, deplacerVers, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
+import { aCompleter, categoriesProposees, couleurDe, depuisTexte, deplacerVers, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, versTexte, type Membre, type Recette, type Statut } from './lib/carnet';
 import { afficherQty } from './lib/courses';
 import { deSaison } from './lib/aliments';
 import { signaler, type Gouts } from './lib/gouts';
-import { parseIngredients } from './lib/ingredients';
 import { supabase } from './lib/supabase';
 import { norm } from './lib/texte';
 import { Poignee, useDescendre, usePoignee } from './Poignee';
@@ -25,6 +24,8 @@ type Props = {
 export default function Fiche({ r, categories, membres, gouts, statuts, moi, modifier, marquer, supprimer, mettreAuMenu, photo, editerIngredients, fermer }: Props) {
   const [pers, setPers] = useState(r.portions);
   const [edIng, setEdIng] = useState<string | null>(editerIngredients ? versTexte(r.ingredients, r.portions) : null);
+  const [edPour, setEdPour] = useState(r.portions); // nombre de personnes à l'ouverture du champ
+  const ouvrirIng = () => { setEdPour(pers); setEdIng(versTexte(r.ingredients, pers)); };
   const [edEtapes, setEdEtapes] = useState<string | null>(null);
   const [edNom, setEdNom] = useState<{ nom: string; mots: string } | null>(null);
   const [confirme, setConfirme] = useState(false);
@@ -180,7 +181,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
             <div className="bandeau-completer">
               <strong>Recette à compléter</strong>
               <p>{r.type === 'main' ? 'Il manque' : r.type === 'insta' ? 'La vidéo ne donnait pas' : 'Le site ne donnait pas'} {manque === 'ingredients' ? <>les ingrédients. Ajoute-les d'un trait (« 250 g ricotta, 1 paquet ravioles ») pour qu'ils aillent dans les courses.</> : 'les étapes. Ajoute-les ici.'}</p>
-              <button className="principal" onClick={() => (manque === 'ingredients' ? setEdIng(versTexte(r.ingredients, pers)) : setEdEtapes(r.etapes))}>Compléter la recette</button>
+              <button className="principal" onClick={() => (manque === 'ingredients' ? ouvrirIng() : setEdEtapes(r.etapes))}>Compléter la recette</button>
             </div>
           )}
 
@@ -190,7 +191,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
                 <ChampIngredients texte={edIng} setTexte={setEdIng} pour={pers} setPour={setPers} />
                 <div className="boutons">
                   <button className="secondaire" onClick={() => setEdIng(null)}>Annuler</button>
-                  <button className="principal" onClick={async () => { await modifier({ ingredients: parseIngredients(edIng, pers), portions: pers }); setEdIng(null); }}>Enregistrer</button>
+                  <button className="principal" onClick={async () => { await modifier({ ingredients: depuisTexte(edIng, pers, r.ingredients, edPour), portions: pers }); setEdIng(null); }}>Enregistrer</button>
                 </div>
               </>
             ) : (
@@ -211,7 +212,7 @@ export default function Fiche({ r, categories, membres, gouts, statuts, moi, mod
                     <span className="petit">Touche pour l'ajouter aux ingrédients (et aux courses).</span>
                   </div>
                 )}
-                <button className="pointilles" onClick={() => setEdIng(versTexte(r.ingredients, pers))}>+ Ajouter ou modifier</button>
+                <button className="pointilles" onClick={ouvrirIng}>+ Ajouter ou modifier</button>
               </>
             )}
           </section>

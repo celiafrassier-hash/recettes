@@ -76,6 +76,13 @@ export function listeCourses(
   return { lignes: out, sansIngredients };
 }
 
+// Article ajouté à la main : s'il est déjà dans la liste, les quantités s'additionnent, et il est de nouveau à prendre.
+// shortcut: le total est alors fixe, il ne suit plus le menu ; garder l'ajout à part si ça gêne.
+export function ajoutManuel(i: Ingredient, lignes: Ligne[]): Ajustement {
+  const deja = lignes.find((l) => l.cle === cleLigne(i.name, i.unit));
+  return { ajoute: true, nom: i.name, unite: i.unit, retire: false, coche: false, ...(deja && !i.qty ? {} : { qty: (deja?.qty ?? 0) + i.qty || null }) };
+}
+
 // « 110 g d'oignon » → « ≈ 1 » : une aide pour savoir combien en prendre, jamais une quantité changée.
 export function environ(q: number, unit: string, name: string): string {
   const poids = unit === 'g' ? infoAliment(name)?.poids : 0;

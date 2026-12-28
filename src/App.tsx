@@ -72,6 +72,22 @@ async function envoyerGouts() {
   if (!error && JSON.stringify(lire(GOUTS, null)) === JSON.stringify(g)) ecrire(GOUTS, { ...g, envoye: true });
 }
 
+// Coches et corrections en attente : envoyées l'une après l'autre, effacées de la file seulement si elles n'ont pas rechangé entre-temps.
+let envoiFile: Promise<void> = Promise.resolve();
+function envoyerFile() {
+  return (envoiFile = envoiFile.then(async () => {
+    const file: AjLigne[] = lire(FILE, []);
+    if (!file.length) return;
+    const { error } = await supabase.from('ajustement').upsert(file);
+    const partis = error ? [] : file;
+    // Refusé par le serveur (pas une coupure) : une ligne fautive ne doit pas bloquer les autres.
+    if (error?.code) for (const l of file) if (!(await supabase.from('ajustement').upsert(l)).error) partis.push(l);
+    const fait = new Set(partis.map((l) => JSON.stringify(l)));
+    ecrire(FILE, lire<AjLigne[]>(FILE, []).filter((l) => !fait.has(JSON.stringify(l))));
+  }).catch(() => {}));
+}
+const memeLigne = (a: AjLigne) => (b: AjLigne) => a.semaine === b.semaine && a.cle === b.cle;
+
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [d, setD] = useState<Donnees | null>(null);
@@ -106,7 +122,10 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const maj = useCallback((f: (d: Donnees) => Donnees) => {
+  const modifs = useRef(0); // compte les changements, pour repérer ceux faits pendant un chargement
+  const touchees = useRef<AjLigne[]>([]); // lignes des courses changées depuis le début du chargement
+  const maj = useCallback((f: (d: Donnees) => Donnees, compter = true) => {
+    if (compter) modifs.current++;
     setD((avant) => {
       if (!avant) return avant;
       const apres = f(avant);
@@ -118,12 +137,11 @@ export default function App() {
   const charger = useCallback(async (email: string) => {
     if (enCours.current) return;
     enCours.current = true;
-    const file: AjLigne[] = lire(FILE, []);
-    if (file.length) {
-      const { error } = await supabase.from('ajustement').upsert(file);
-      if (!error) localStorage.removeItem(FILE);
-    }
+    touchees.current = lire(FILE, []);
+    await envoyerFile();
     await envoyerGouts();
+    await envois.current; // un repas déplacé finit de s'enregistrer avant qu'on relise le menu
+    const avant = modifs.current;
     const [m, r, s, c, a, k, ry, rg, tk] = await Promise.all([
       supabase.from('membre').select('*').order('prenom'), // « * » : marche avant comme après supabase/maj-parametres.sql
       supabase.from('recette').select('*').order('creee_le', { ascending: false }),
@@ -142,9 +160,11 @@ export default function App() {
       if (copie?.email === email) setD((x) => x ?? copie);
       return setMessage('Pas de réseau : tu vois la dernière version gardée.');
     }
-    // Les coches encore en attente gardent le dessus sur ce que dit le serveur.
-    const enAttente: AjLigne[] = lire(FILE, []);
-    const ajustements = [...a.data.filter((x) => !enAttente.some((y) => y.semaine === x.semaine && y.cle === x.cle)), ...enAttente];
+    // Menu ou carnet changé pendant la lecture : ce qu'on vient de lire est peut-être déjà vieux, on relit.
+    if (modifs.current !== avant) return charger(email);
+    // Les coches faites depuis le début du chargement gardent le dessus sur ce que dit le serveur.
+    const siennes = touchees.current;
+    const ajustements = [...a.data.filter((x) => !siennes.some(memeLigne(x))), ...siennes];
     const tout = { email, membres: m.data, recettes: r.data, statuts: s.data, cases: c.data, ajustements, categories: k.data.map((x) => x.nom), rayons: Object.fromEntries((ry.data ?? []).map((x) => [x.cle, x.rayon])), tickets: tk.data ?? undefined };
     ecrire(COPIE, tout);
     setD(tout);
@@ -390,12 +410,11 @@ export default function App() {
   async function ajuster(cle: string, patch: Partial<AjLigne>) {
     const avant = d!.ajustements.find((a) => a.semaine === sem && a.cle === cle);
     const ligne: AjLigne = { semaine: sem, cle, coche: false, retire: false, qty: null, ajoute: false, nom: null, unite: null, ...avant, ...patch };
-    maj((x) => ({ ...x, ajustements: [...x.ajustements.filter((a) => !(a.semaine === sem && a.cle === cle)), ligne] }));
-    const { error } = await supabase.from('ajustement').upsert(ligne);
-    if (error) {
-      const file: AjLigne[] = lire(FILE, []);
-      ecrire(FILE, [...file.filter((a) => !(a.semaine === sem && a.cle === cle)), ligne]);
-    }
+    maj((x) => ({ ...x, ajustements: [...x.ajustements.filter((a) => !memeLigne(ligne)(a)), ligne] }), false);
+    touchees.current = [...touchees.current.filter((a) => !memeLigne(ligne)(a)), ligne];
+    ecrire(FILE, [...lire<AjLigne[]>(FILE, []).filter((a) => !memeLigne(ligne)(a)), ligne]);
+    if (lire<AjLigne[]>(FILE, []).some(memeLigne(ligne))) await envoyerFile();
+    else if ((await supabase.from('ajustement').upsert(ligne)).error) setMessage(ERREUR); // stockage plein : envoi direct
   }
 
   // Tickets de caisse : personnels, photo dans un dossier privé rangé par membre.

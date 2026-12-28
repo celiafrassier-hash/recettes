@@ -1,4 +1,4 @@
-import { CATEGORIES, couleurDe, type Membre, type Recette } from './carnet';
+import { CATEGORIES, couleurDe, sansNumero, type Membre, type Recette } from './carnet';
 import { afficherQty } from './courses';
 import titreTtf from '../polices/bricolage-700.ttf?url';
 import texteTtf from '../polices/inter-400.ttf?url';
@@ -202,7 +202,7 @@ export async function carnetPdf(recettes: Recette[], membres: Membre[], avance: 
     y = corps + 4;
     style('Titre', 15).text('Étapes', ETA.x, y + 5);
     y += 12;
-    const etapes = r.etapes.split('\n').map((s) => latin(s.replace(/^\s*\d+\s*[.)-]\s*/, ''))).filter(Boolean);
+    const etapes = r.etapes.split('\n').map((s) => latin(sansNumero(s))).filter(Boolean);
     if (!etapes.length) style('Texte', 11).text('Pas encore écrites.', ETA.x, y + 4);
     etapes.forEach((e, k) => {
       style('Texte', 11);

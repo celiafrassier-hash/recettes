@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, ressemblantes, deplacerVers, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
+import { aCompleter, chercher, couleurDe, couleursSemaine, categoriesProposees, deSaisonDans, lignesEffacees, oubliesDans, sansNumero, ressemblantes, deplacerVers, depuisTexte, resume, toutesCategories, versTexte, type Recette } from '../src/lib/carnet';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const r = (o: Partial<Recette>): Recette => ({
@@ -150,5 +150,24 @@ describe('lignesEffacees', () => {
     const avant = 'Bienvenue dans mon épisode 1 !\nFaire revenir les oignons dans le beurre\nAjouter la crème';
     const apres = 'Faire revenir les oignons dans du beurre\nAjouter la crème';
     expect(lignesEffacees(avant, apres)).toEqual(['Bienvenue dans mon épisode 1 !']);
+  });
+});
+
+describe('depuisTexte : ingrédients corrigés à la main', () => {
+  const ing = parseIngredients('3 œufs\n1 oignon\n1240 g de farine\n2-3 carottes', 4);
+  const total = (l: typeof ing, n: number) => l.map((i) => Math.round(i.qty * n * 100) / 100);
+  it('rien changé : quantités exactes, quel que soit le nombre de personnes', () => {
+    for (const p of [1, 2, 3, 4]) expect(total(depuisTexte(versTexte(ing, p), p, ing, p), 4)).toEqual([3, 1, 1240, 2.5]);
+  });
+  it('« ces quantités sont pour 2 » : même total, pour 2', () => expect(total(depuisTexte(versTexte(ing, 4), 2, ing, 4), 2)).toEqual([3, 1, 1240, 2.5]));
+  it('une ligne changée, une ajoutée, une enlevée', () => {
+    const l = depuisTexte('2 œufs\n1 oignon\n10 g sel, 2 citrons', 4, ing, 4);
+    expect(l.map((i) => i.name)).toEqual(['œufs', 'oignon', 'sel', 'citrons']);
+    expect(total(l, 4)).toEqual([2, 1, 10, 2]);
+  });
+  it('virgule dans le nom (site web) : reste un seul ingrédient', () => {
+    const web = [{ name: 'farine, tamisée', qty: 50, unit: 'g' }];
+    expect(depuisTexte('200 g farine, tamisée', 4, web, 4)).toEqual(web);
+    expect(depuisTexte('400 g farine, tamisée', 4, web, 4)).toEqual([{ name: 'farine, tamisée', qty: 100, unit: 'g' }]);
   });
 });

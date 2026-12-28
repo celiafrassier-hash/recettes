@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afficherQty, cleLigne, environ, ingredientsNote, listeCourses, type RecetteCourses } from '../src/lib/courses';
+import { afficherQty, ajoutManuel, cleLigne, environ, ingredientsNote, listeCourses, type RecetteCourses } from '../src/lib/courses';
 import { parseIngredients } from '../src/lib/ingredients';
 
 const recettes = new Map<string, RecetteCourses>([
@@ -89,4 +89,12 @@ describe('dictionnaire dans les courses', () => {
     const o = (n: string) => lignes.find((l) => l.name.startsWith(n))!.ordre;
     expect(o('pomme de terre') < o('oignon') && o('oignon') < o('citron')).toBe(true);
   });
+});
+
+describe('ajoutManuel', () => {
+  const lignes = listeCourses([{ recette: 'gratin', personnes: 2 }], recettes, { [cleLigne('pommes de terre', 'g')]: { coche: true } }).lignes;
+  const ajout = (t: string) => ajoutManuel(parseIngredients(t)[0], lignes);
+  it('déjà dans la liste : on additionne, et c’est à reprendre', () => expect(ajout('100 g patates')).toMatchObject({ qty: 600, coche: false, retire: false }));
+  it('déjà là, sans quantité : la quantité ne bouge pas', () => expect(ajoutManuel({ name: 'pommes de terre', qty: 0, unit: 'g' }, lignes)).not.toHaveProperty('qty'));
+  it('nouvel article', () => { expect(ajout('2 baguettes').qty).toBe(2); expect(ajout('persil').qty).toBeNull(); });
 });
