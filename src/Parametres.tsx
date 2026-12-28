@@ -101,7 +101,7 @@ export default function Parametres(p: Props) {
       <span className="petit">Vous partagez les recettes. Le menu et les courses restent à chacune.</span>
     </div>
   );
-  if (page === 'export') return <ExportPdf recettes={recettes} />;
+  if (page === 'export') return <ExportPdf recettes={recettes} membres={membres} />;
   if (page === 'notifs') return <Notifs dire={dire} />;
   if (page === 'faq') return (
     <div className="param">
@@ -209,16 +209,21 @@ function Aliments({ liste, setListe, exemple }: { liste: string[]; setListe: (l:
   );
 }
 
-function ExportPdf({ recettes }: { recettes: Recette[] }) {
+function ExportPdf({ recettes, membres }: { recettes: Recette[]; membres: Membre[] }) {
   const [etat, setEtat] = useState<number | string | null>(null); // numéro de la recette en cours, puis adresse du PDF
   const [erreur, setErreur] = useState(false);
-  const nom = `popote-recettes-${new Date().toISOString().slice(0, 10)}.pdf`;
+  const auteurs = membres.filter((m) => recettes.some((r) => r.ajoutee_par === m.id));
+  const [qui, setQui] = useState(''); // '' = tout le monde
+  const choisies = qui ? recettes.filter((r) => r.ajoutee_par === qui) : recettes;
+  const choix = [{ id: '', nom: new Intl.ListFormat('fr').format(auteurs.map((m) => m.prenom)), pastilles: auteurs, n: recettes.length },
+    ...auteurs.map((m) => ({ id: m.id, nom: m.prenom, pastilles: [m], n: recettes.filter((r) => r.ajoutee_par === m.id).length }))];
+  const nom = `popote-recettes-${qui ? `${choix.find((c) => c.id === qui)?.nom}-` : ''}${new Date().toISOString().slice(0, 10)}.pdf`;
   useEffect(() => () => { if (typeof etat === 'string') URL.revokeObjectURL(etat); }, [etat]);
   const creer = async () => {
     setErreur(false);
     setEtat(0);
     try {
-      const url = URL.createObjectURL(await carnetPdf(recettes, setEtat));
+      const url = URL.createObjectURL(await carnetPdf(choisies, qui ? auteurs.filter((m) => m.id === qui) : auteurs, setEtat));
       setEtat(url);
       const a = document.createElement('a');
       a.href = url;
@@ -231,14 +236,28 @@ function ExportPdf({ recettes }: { recettes: Recette[] }) {
   };
   return (
     <div className="param">
-      <p>Toutes les recettes du carnet dans un PDF, comme un petit livre de cuisine : une recette par page, avec la photo, les ingrédients et les étapes. Tu peux le lire, l’imprimer ou l’envoyer.</p>
+      <p>Tes recettes dans un PDF, comme un petit livre de cuisine : une recette par page, avec la photo, les ingrédients et les étapes. Tu peux le lire, l’imprimer ou l’envoyer.</p>
+      {auteurs.length > 1 && (
+        <>
+          <span className="groupe" id="quel-carnet">Quel carnet ?</span>
+          <div className="liste-param" role="radiogroup" aria-labelledby="quel-carnet">
+            {choix.map((c) => (
+              <label key={c.id}>
+                <input type="radio" name="carnet" checked={qui === c.id} disabled={typeof etat === 'number'} onChange={() => { setQui(c.id); setEtat(null); }} />
+                <span className="t">{c.nom}<small>{c.n} recette{c.n > 1 ? 's' : ''}</small></span>
+                <span className="qui-pdf" aria-hidden="true">{c.pastilles.map((m) => <Pastille key={m.id} membre={m} />)}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
       {typeof etat === 'string' ? (
         <>
           <span className="petit" role="status">PDF prêt ✓ Il est dans les téléchargements de ton téléphone.</span>
           <a className="principal plein lien-pdf" href={etat} download={nom}>Télécharger encore une fois</a>
         </>
       ) : (
-        <button className="principal plein" disabled={etat !== null || !recettes.length} onClick={creer}>{etat === null ? 'Télécharger mes recettes en PDF' : `Recette ${Math.max(1, etat)} sur ${recettes.length}…`}</button>
+        <button className="principal plein" disabled={etat !== null || !recettes.length} onClick={creer}>{etat === null ? 'Télécharger mes recettes en PDF' : `Recette ${Math.max(1, etat)} sur ${choisies.length}…`}</button>
       )}
       {erreur && <div className="alerte" role="alert">Le PDF n’a pas pu se faire (réseau ?). Réessaie.</div>}
     </div>

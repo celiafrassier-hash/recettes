@@ -403,6 +403,9 @@ button:disabled { opacity: 0.6; }
 .liste-param > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--trait); background: none; color: var(--encre); font-size: 15px; text-align: left; }
 .liste-param > button { cursor: pointer; }
 .liste-param > *:last-child { border-bottom: 0; }
+.liste-param > label { cursor: pointer; }
+.liste-param input[type='radio'] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.qui-pdf { display: flex; gap: 4px; }
 .param .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .param .t small { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; line-height: 1.4; color: var(--doux); }
 .param .v { max-width: 40%; font-size: 14px; color: var(--doux); text-align: right; }
